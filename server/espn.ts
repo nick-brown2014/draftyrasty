@@ -124,10 +124,15 @@ async function fetchSeason(
   return payload as EspnLeaguePayload
 }
 
+const ownerAliases: Record<string, string> = {
+  'michael mayer': 'Mike Mayer',
+}
+
 function memberName(member: EspnMember | undefined) {
   if (!member) return 'Unknown'
   const full = [cleanText(member.firstName), cleanText(member.lastName)].filter(Boolean).join(' ')
-  return (full || cleanText(member.displayName) || 'Unknown').slice(0, 100)
+  const raw = (full || cleanText(member.displayName) || 'Unknown').slice(0, 100)
+  return ownerAliases[raw.toLowerCase()] ?? raw
 }
 
 export function parseEspnSeason(year: number, payload: EspnLeaguePayload): SeasonStandings | null {
