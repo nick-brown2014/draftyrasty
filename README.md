@@ -30,7 +30,7 @@ npm run build
 
 - **Blog posts:** Create, edit, and delete posts in `/admin` under Blog posts; they are stored in Redis and served publicly at `/api/posts`. Posts sort by date, newest first. The Markdown files under `src/content/posts/` (frontmatter `title`, `date` as `YYYY-MM-DD`, `author`, then the Markdown body) are only the initial seed for `npm run seed`; editing them does not update live posts.
 - **Constitution:** Sign into `/admin`, edit the Markdown, enter a change note, and publish a new version. Use headings for the automatic table of contents.
-- **Standings:** In `/admin`, edit the JSON array of seasons. Each season has a numeric `season` and a `teams` array. Each entry contains `team`, `owner`, `wins`, `losses`, `ties`, `pf` (points for), `pa` (points against), and `finish`. Set the champion's finish to `1`. Enter a change note and publish.
+- **Standings:** In `/admin`, use **Import from ESPN** to pull completed seasons from ESPN Fantasy Football (enter a League ID plus `SWID`/`espn_s2` cookies for private leagues, or leave blank to use server env vars), or edit the JSON array directly. Each season has a numeric `season` and a `teams` array (`team`, `owner`, `wins`, `losses`, `ties`, `pf`, `pa`, `finish`). Enter a change note and publish. You can also run `ESPN_LEAGUE_ID=<id> [ESPN_SWID=...] [ESPN_S2=...] npm run import:espn` (add `-- --publish` to also publish directly to Redis).
 - **Proposals:** Submissions are stored in Redis and appear on the proposals page immediately, without the submitter's name. Voting happens offline at the start of each league year. The commissioner can delete proposals from `/admin`.
 
 Public Constitution and Standings pages open on the latest version. The Version menu opens older snapshots without changing the current version.
@@ -46,6 +46,7 @@ Connect an Upstash Redis database and configure these server-side environment va
 | `KV_REST_API_URL` and `KV_REST_API_TOKEN` | Upstash REST endpoint and read/write token. The app also accepts `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` or `PROD_KV_REST_API_URL`/`PROD_KV_REST_API_TOKEN` (the Vercel Upstash integration with a `PROD` prefix) as fallbacks. |
 | `ADMIN_PASSWORD` | Strong, unique commissioner password (use ASCII characters). The browser keeps it in memory for the current admin visit and sends it in the Authorization header over HTTPS. |
 | `RESEND_API_KEY`, `PROPOSALS_TO_EMAIL`, and `PROPOSALS_FROM_EMAIL` | Optional. Set all three to email the commissioner after a proposal is saved. The sender must use a domain verified in Resend. |
+| `ESPN_LEAGUE_ID`, `ESPN_SWID`, and `ESPN_S2` | Optional. Default ESPN league ID and private-league cookies used when triggering **Import from ESPN** in `/admin` (or running `npm run import:espn`) without entering them each time. |
 
 Keep production and preview Redis databases separate. Never prefix credentials with `VITE_` or commit them.
 

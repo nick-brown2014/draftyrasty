@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "seed": "node scripts/seed.mjs",
+    "import:espn": "node scripts/import-espn.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

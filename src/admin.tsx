@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { LoadState } from './archive'
 import { formatDate } from './content'
 import {
-  type ArchiveKind, type ArchiveResponse, type Post, type StoredProposal, type VersionMetadata,
+  type ArchiveKind, type ArchiveResponse, type Post, type SeasonStandings, type StoredProposal, type VersionMetadata,
 } from './league-data'
 import { LeagueMarkdown } from './Markdown'
 import { slugify, validatePost } from './post-fields'
@@ -99,6 +99,78 @@ function ArchiveEditor({ kind, password }: { kind: ArchiveKind; password: string
   return <PublicationForm kind={kind} password={password} initial={initial} current={current} />
 }
 
+type EspnImportResponse = {
+  leagueId: string
+  leagueName: string | null
+  standings: SeasonStandings[]
+  skippedSeasons: number[]
+}
+
+function EspnImporter({ password, onImport }: {
+  password: string
+  onImport: (result: EspnImportResponse) => void
+}) {
+  const [importing, setImporting] = useState(false)
+  const [feedback, setFeedback] = useState<Feedback>()
+
+  async function importHistory(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (importing) return
+    const form = event.currentTarget
+    const data = new FormData(form)
+    const leagueId = String(data.get('leagueId') ?? '').trim()
+    const swid = String(data.get('swid') ?? '').trim()
+    const espnS2 = String(data.get('espnS2') ?? '').trim()
+    setImporting(true)
+    setFeedback(undefined)
+    try {
+      const result = await adminRequest<EspnImportResponse>(password, {
+        action: 'import-espn',
+        ...(leagueId ? { leagueId } : {}),
+        ...(swid ? { swid } : {}),
+        ...(espnS2 ? { espnS2 } : {}),
+      })
+      for (const name of ['swid', 'espnS2']) {
+        const input = form.elements.namedItem(name)
+        if (input instanceof HTMLInputElement) input.value = ''
+      }
+      const years = result.standings.map(({ season }) => season)
+      const range = years.length > 1 ? `${Math.min(...years)}–${Math.max(...years)}` : String(years[0])
+      const skipped = result.skippedSeasons.length ? ` Skipped unfinalized: ${result.skippedSeasons.join(', ')}.` : ''
+      onImport(result)
+      setFeedback({ text: `Imported ${result.standings.length} seasons (${range}) into the editor below.${skipped} Review and click Publish version to save.` })
+    } catch (error) {
+      setFeedback(failure(error))
+    } finally {
+      setImporting(false)
+    }
+  }
+
+  return <section className="panel reading-width admin-espn" aria-labelledby="import-espn">
+    <h2 id="import-espn">Import from ESPN</h2>
+    <p className="muted">Fetch completed seasons from ESPN Fantasy Football into the standings editor. Leave fields blank to use server-configured ESPN environment variables.</p>
+    <form className="admin-form" onSubmit={importHistory}>
+      <fieldset disabled={importing}>
+        <label>ESPN League ID
+          <input name="leagueId" inputMode="numeric" maxLength={12} placeholder="e.g. 955881 (or leave blank for server default)" />
+        </label>
+        <div className="admin-espn-cookies">
+          <label>SWID cookie (private leagues)
+            <input name="swid" type="password" autoComplete="off" maxLength={256} placeholder="Optional" />
+          </label>
+          <label>espn_s2 cookie (private leagues)
+            <input name="espnS2" type="password" autoComplete="off" maxLength={2048} placeholder="Optional" />
+          </label>
+        </div>
+        <div className="admin-actions">
+          <button className="action-button secondary" type="submit">{importing ? 'Importing from ESPN…' : 'Import from ESPN'}</button>
+        </div>
+      </fieldset>
+    </form>
+    <FeedbackMessage feedback={feedback} />
+  </section>
+}
+
 function PublicationForm({ kind, password, initial, current }: {
   kind: ArchiveKind
   password: string
@@ -106,16 +178,23 @@ function PublicationForm({ kind, password, initial, current }: {
   current: VersionMetadata | null
 }) {
   const [draft, setDraft] = useState(initial)
+  const [note, setNote] = useState('')
   const [published, setPublished] = useState(current)
   const [preview, setPreview] = useState(false)
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>()
 
+  function handleEspnImport(result: EspnImportResponse) {
+    const years = result.standings.map(({ season }) => season)
+    const range = years.length > 1 ? `${Math.min(...years)}-${Math.max(...years)}` : String(years[0])
+    setDraft(JSON.stringify(result.standings, null, 2))
+    setNote(`Imported ${result.standings.length} seasons (${range}) from ESPN league ${result.leagueId}.`)
+    setFeedback(undefined)
+  }
+
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (sending) return
-    const form = event.currentTarget
-    const note = String(new FormData(form).get('note') ?? '')
     let content: unknown = draft
     if (kind === 'standings') {
       try {
@@ -130,7 +209,7 @@ function PublicationForm({ kind, password, initial, current }: {
     try {
       const version = await adminRequest<VersionMetadata>(password, { action: 'publish', kind, note, content })
       setPublished(version)
-      form.reset()
+      setNote('')
       setFeedback({ text: `Published ${sections[kind].toLowerCase()} version ${version.version}.` })
     } catch (error) {
       setFeedback(failure(error))
@@ -139,24 +218,27 @@ function PublicationForm({ kind, password, initial, current }: {
     }
   }
 
-  return <section className="panel reading-width" aria-labelledby="publish-version">
-    <h2 id="publish-version">Publish {sections[kind].toLowerCase()}</h2>
-    <p className="muted">{published ? `Current: version ${published.version} · ${formatDate(published.createdAt)} · ${published.note}` : 'No versions published.'} Publishing creates a new version and keeps previous versions available.</p>
-    <form className="admin-form" onSubmit={publish}>
-      <fieldset disabled={sending}>
-        <label>Change note<input name="note" maxLength={240} required /></label>
-        <label>{kind === 'constitution' ? 'Constitution Markdown' : 'Standings JSON'}
-          <textarea name="content" rows={14} spellCheck={false} value={draft} onChange={(event) => setDraft(event.target.value)} required />
-        </label>
-        <div className="admin-actions">
-          {kind === 'constitution' && <button className="action-button secondary" type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Preview Markdown'}</button>}
-          <button className="action-button" type="submit">{sending ? 'Publishing…' : 'Publish version'}</button>
-        </div>
-      </fieldset>
-    </form>
-    <FeedbackMessage feedback={feedback} />
-    {preview && <div className="admin-preview"><h3>Preview</h3><LeagueMarkdown>{draft}</LeagueMarkdown></div>}
-  </section>
+  return <>
+    {kind === 'standings' && <EspnImporter password={password} onImport={handleEspnImport} />}
+    <section className="panel reading-width" aria-labelledby="publish-version">
+      <h2 id="publish-version">Publish {sections[kind].toLowerCase()}</h2>
+      <p className="muted">{published ? `Current: version ${published.version} · ${formatDate(published.createdAt)} · ${published.note}` : 'No versions published.'} Publishing creates a new version and keeps previous versions available.</p>
+      <form className="admin-form" onSubmit={publish}>
+        <fieldset disabled={sending}>
+          <label>Change note<input name="note" maxLength={240} value={note} onChange={(event) => setNote(event.target.value)} required /></label>
+          <label>{kind === 'constitution' ? 'Constitution Markdown' : 'Standings JSON'}
+            <textarea name="content" rows={14} spellCheck={false} value={draft} onChange={(event) => setDraft(event.target.value)} required />
+          </label>
+          <div className="admin-actions">
+            {kind === 'constitution' && <button className="action-button secondary" type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Preview Markdown'}</button>}
+            <button className="action-button" type="submit">{sending ? 'Publishing…' : 'Publish version'}</button>
+          </div>
+        </fieldset>
+      </form>
+      <FeedbackMessage feedback={feedback} />
+      {preview && <div className="admin-preview"><h3>Preview</h3><LeagueMarkdown>{draft}</LeagueMarkdown></div>}
+    </section>
+  </>
 }
 
 function ProposalManager({ password, proposals, onChange }: {
