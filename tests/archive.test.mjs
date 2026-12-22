@@ -9,7 +9,7 @@ const vite = await createServer({
 after(() => vite.close())
 const { connection, publishArchive, readArchive } = await vite.ssrLoadModule('/server/store.ts')
 const { requireAdmin } = await vite.ssrLoadModule('/server/auth.ts')
-const { proposalUpdate, publication } = await vite.ssrLoadModule('/server/validation.ts')
+const { publication } = await vite.ssrLoadModule('/server/validation.ts')
 
 process.env.KV_REST_API_URL = 'http://127.0.0.1:1'
 process.env.KV_REST_API_TOKEN = 'test-only'
@@ -32,12 +32,11 @@ it('requires the exact admin password from the bearer header and fails closed if
   assert.doesNotThrow(() => requireAdmin('Bearer correct'))
 })
 
-it('validates version payloads, standings rows, and vote counts', () => {
+it('validates version payloads and standings rows', () => {
   assert.deepEqual(publication({ kind: 'standings', content: standings, note: 'New season' }).content, standings)
   assert.throws(() => publication({ kind: 'standings', content: [{ season: 2026, teams: [row, row] }], note: 'Duplicate' }), /duplicate/)
   assert.throws(() => publication({ kind: 'standings', content: [{ season: 2026, teams: [{ ...row, pf: -2 }] }], note: 'Invalid PF' }), /Points for/)
   assert.throws(() => publication({ kind: 'constitution', content: '## Draft', note: '' }), /Change note/)
-  assert.throws(() => proposalUpdate({ id: 'test', status: 'passed', votes: { yes: -1, no: 0, abstain: 0 } }), /Yes votes/)
 })
 
 it('appends immutable versions, returns the latest by default and retrieves earlier versions', async ({ mock }) => {

@@ -28,20 +28,10 @@ npm run build
 
 ## Update league content
 
-- **Recaps:** Add a Markdown file under `src/content/posts/`. The file name without `.md` is the slug in the post URL; use a stable lowercase, hyphenated name. Include this frontmatter:
-
-  ```yaml
-  ---
-  title: The championship recap
-  date: 2025-12-30
-  author: Commissioner
-  ---
-  ```
-
-  Put the post below the frontmatter. Posts sort by date, newest first. Commit and redeploy to publish.
+- **Blog posts:** Create, edit, and delete posts in `/admin` under Blog posts; they are stored in Redis and served publicly at `/api/posts`. Posts sort by date, newest first. The Markdown files under `src/content/posts/` (frontmatter `title`, `date` as `YYYY-MM-DD`, `author`, then the Markdown body) are only the initial seed for `npm run seed`; editing them does not update live posts.
 - **Constitution:** Sign into `/admin`, edit the Markdown, enter a change note, and publish a new version. Use headings for the automatic table of contents.
 - **Standings:** In `/admin`, edit the JSON array of seasons. Each season has a numeric `season` and a `teams` array. Each entry contains `team`, `owner`, `wins`, `losses`, `ties`, `pf` (points for), `pa` (points against), and `finish`. Set the champion's finish to `1`. Enter a change note and publish.
-- **Proposals:** Submissions are stored privately in Redis and appear in `/admin`. Set a proposal to `pending vote`, `passed`, or `failed` to publish it without the submitter's name. Managers vote outside the site; the commissioner records totals in `/admin`.
+- **Proposals:** Submissions are stored in Redis and appear on the proposals page immediately, without the submitter's name. Voting happens offline at the start of each league year. The commissioner can delete proposals from `/admin`.
 
 Public Constitution and Standings pages open on the latest version. The Version menu opens older snapshots without changing the current version.
 
@@ -59,6 +49,6 @@ Connect an Upstash Redis database and configure these server-side environment va
 
 Keep production and preview Redis databases separate. Never prefix credentials with `VITE_` or commit them.
 
-To initialize a new Redis database, run `npm run seed` from a trusted shell configured with that database's REST settings. This imports `src/content/constitution.md` and `src/data/standings.json` as version 1 if there are no versions yet, along with the original proposals from `src/data/proposals.json`. The seed command is safe to run again: it does not overwrite versions or restore deleted proposals. These files are seed inputs only; editing them does not update live data.
+To initialize a new Redis database, run `npm run seed` from a trusted shell configured with that database's REST settings. This imports `src/content/constitution.md` and `src/data/standings.json` as version 1 if there are no versions yet, along with the proposals from `src/data/proposals.json` and the blog posts from `src/content/posts/`. The seed command is safe to run again: it does not overwrite versions or restore deleted proposals. These files are seed inputs only; editing them does not update live data.
 
 Submissions are limited to five requests per IP per ten-minute window. Admin API requests are limited to 20 per IP per minute. The browser never receives the Redis token.

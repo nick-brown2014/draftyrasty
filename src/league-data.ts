@@ -33,9 +33,13 @@ export interface ArchiveResponse<K extends ArchiveKind> {
   current: (VersionMetadata & { content: ArchiveContent[K] }) | null
 }
 
-export const proposalStatuses = ['submitted', 'pending vote', 'passed', 'failed'] as const
-export type ProposalStatus = (typeof proposalStatuses)[number]
-export type Votes = Record<'yes' | 'no' | 'abstain', number>
+export interface Post {
+  slug: string
+  title: string
+  date: string
+  author: string
+  body: string
+}
 
 export interface PublicProposal {
   id: string
@@ -43,8 +47,6 @@ export interface PublicProposal {
   title: string
   description: string
   rationale: string
-  status: ProposalStatus
-  votes: Votes
 }
 
 export interface StoredProposal extends PublicProposal {

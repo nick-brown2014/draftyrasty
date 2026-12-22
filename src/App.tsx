@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useParams } from 'react-router'
 import { Admin } from './admin'
-import { Constitution, scrollToFragment } from './archive'
-import { formatDate, posts, type Post } from './content'
+import { Constitution, LoadState, scrollToFragment } from './archive'
+import { formatDate } from './content'
+import type { Post } from './league-data'
 import { LeagueMarkdown } from './Markdown'
 import { Proposals } from './proposals'
+import { useRemote } from './remote'
 import { Standings } from './standings'
 
 const links = [
@@ -43,7 +45,7 @@ function Meta({ post }: { post: Post }) {
   return <p className="post-meta"><time dateTime={post.date}>{formatDate(post.date)}</time><span>{post.author}</span></p>
 }
 
-function PostList({ entries }: { entries: Post[] }) {
+export function PostList({ entries }: { entries: Post[] }) {
   if (!entries.length) return <p className="muted">No recaps have been published here yet.</p>
   return <ul className="post-list">{entries.map((post) => <li key={post.slug}>
     <Link to={`/blog/${post.slug}`}>
@@ -53,8 +55,26 @@ function PostList({ entries }: { entries: Post[] }) {
   </li>)}</ul>
 }
 
-function Home() {
+export function HomePosts({ posts }: { posts: Post[] }) {
   const [latest, ...older] = posts
+  return <>
+    {latest && <article className="panel featured">
+      <p className="eyebrow"><span className="accent-dot" /> Latest recap · Pinned</p>
+      <h2><Link to={`/blog/${latest.slug}`}>{latest.title}</Link></h2>
+      <Meta post={latest} />
+      <LeagueMarkdown>{latest.body}</LeagueMarkdown>
+    </article>}
+    <aside className="panel" aria-labelledby="from-the-blog">
+      <p className="eyebrow">The archive</p>
+      <h2 id="from-the-blog">From the blog</h2>
+      <PostList entries={older} />
+      <Link className="inline-link" to="/blog">See all posts <span aria-hidden="true">→</span></Link>
+    </aside>
+  </>
+}
+
+function Home() {
+  const { data, error, retry } = useRemote<{ posts: Post[] }>('/api/posts')
   return <>
     <section className="hero">
       <div className="hero-content">
@@ -76,35 +96,33 @@ function Home() {
       </div>
     </section>
     <div className="home-grid">
-      {latest && <article className="panel featured">
-        <p className="eyebrow"><span className="accent-dot" /> Latest recap · Pinned</p>
-        <h2><Link to={`/blog/${latest.slug}`}>{latest.title}</Link></h2>
-        <Meta post={latest} />
-        <LeagueMarkdown>{latest.body}</LeagueMarkdown>
-      </article>}
-      <aside className="panel" aria-labelledby="from-the-blog">
-        <p className="eyebrow">The archive</p>
-        <h2 id="from-the-blog">From the blog</h2>
-        <PostList entries={older} />
-        <Link className="inline-link" to="/blog">See all posts <span aria-hidden="true">→</span></Link>
-      </aside>
+      {data ? <HomePosts posts={data.posts} /> : <LoadState error={error} retry={retry} />}
     </div>
   </>
 }
 
 function Blog() {
+  const { data, error, retry } = useRemote<{ posts: Post[] }>('/api/posts')
   return <section className="reading-width">
     <header className="page-heading">
       <p className="eyebrow">The archive</p>
       <h1>League blog</h1>
       <p>Draft-night notes, playoff previews, and the recaps worth keeping.</p>
     </header>
-    <div className="panel"><h2>All posts</h2><PostList entries={posts} /></div>
+    {data
+      ? <div className="panel"><h2>All posts</h2><PostList entries={data.posts} /></div>
+      : <LoadState error={error} retry={retry} />}
   </section>
 }
 
 function PostPage() {
   const { slug } = useParams()
+  const { data, error, retry } = useRemote<{ posts: Post[] }>('/api/posts')
+  if (!data) return <LoadState error={error} retry={retry} />
+  return <PostView posts={data.posts} slug={slug} />
+}
+
+export function PostView({ posts, slug }: { posts: Post[]; slug?: string }) {
   const post = posts.find((entry) => entry.slug === slug)
   if (!post) return <NotFound />
   return <article className="reading-width">

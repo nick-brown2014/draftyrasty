@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readdir, readFile } from 'node:fs/promises'
 import { after, it } from 'node:test'
 import { createElement as el } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
@@ -11,13 +12,18 @@ const vite = await createServer({
   appType: 'custom',
 })
 after(() => vite.close())
-const { App } = await vite.ssrLoadModule('/src/App.tsx')
-const { parsePost, posts } = await vite.ssrLoadModule('/src/content.ts')
+const { App, HomePosts, PostList, PostView } = await vite.ssrLoadModule('/src/App.tsx')
+const { parsePost } = await vite.ssrLoadModule('/src/content.ts')
 const { LeagueMarkdown } = await vite.ssrLoadModule('/src/Markdown.tsx')
 const { StandingsTable } = await vite.ssrLoadModule('/src/standings.tsx')
 const { ProposalHistory } = await vite.ssrLoadModule('/src/proposals.tsx')
 const { default: standings } = await vite.ssrLoadModule('/src/data/standings.json')
 const { default: proposals } = await vite.ssrLoadModule('/src/data/proposals.json')
+const postDir = new URL('../src/content/posts/', import.meta.url)
+const posts = (await Promise.all(
+  (await readdir(postDir)).filter((name) => name.endsWith('.md')).sort()
+    .map(async (name) => parsePost(name.slice(0, -3), await readFile(new URL(name, postDir), 'utf8'))),
+)).sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug))
 
 function renderRoute(route) {
   return renderToStaticMarkup(el(MemoryRouter, { initialEntries: [route] }, el(App)))
@@ -30,7 +36,7 @@ it('sorts the Markdown posts newest first and rejects invalid dates', () => {
 })
 
 it('pins the full newest post and links older posts from home', () => {
-  const html = renderRoute('/')
+  const html = renderToStaticMarkup(el(MemoryRouter, null, el(HomePosts, { posts })))
   const [newest, ...older] = posts
   if (!newest) return assert.ok(html.includes('No recaps have been published'))
   assert.ok(html.includes('Latest recap · Pinned'))
@@ -39,15 +45,16 @@ it('pins the full newest post and links older posts from home', () => {
 })
 
 it('lists all posts and resolves individual and missing posts', () => {
-  const archive = renderRoute('/blog')
-  assert.ok(archive.includes('League blog'))
+  const archive = renderToStaticMarkup(el(MemoryRouter, null, el(PostList, { entries: posts })))
   for (const post of posts) {
     assert.ok(archive.includes(`href="/blog/${post.slug}"`))
-    const detail = renderRoute(`/blog/${post.slug}`)
+    const detail = renderToStaticMarkup(el(MemoryRouter, null, el(PostView, { posts, slug: post.slug })))
+    assert.ok(detail.includes(post.title))
+    assert.ok(detail.includes(renderToStaticMarkup(el(MemoryRouter, null, el(LeagueMarkdown, null, post.body)))))
     assert.ok(detail.includes('Back to the blog'))
     assert.ok(!detail.includes('Page not found'))
   }
-  assert.ok(renderRoute('/blog/not-a-real-post').includes('Page not found'))
+  assert.ok(renderToStaticMarkup(el(MemoryRouter, null, el(PostView, { posts, slug: 'not-a-real-post' }))).includes('Page not found'))
 })
 
 it('builds navigable constitution contents with distinct IDs', () => {
@@ -75,7 +82,7 @@ it('defaults standings to the latest season and shows every recorded champion', 
   }
 })
 
-it('groups proposals by year, shows vote statuses, and renders the submission form', () => {
+it('groups proposals by year and renders the submission form', () => {
   const html = renderToStaticMarkup(el(ProposalHistory, { proposals }))
   const seasons = [...new Set(proposals.map(({ season }) => season))].sort((a, b) => b - a)
   let previous = -1
@@ -84,8 +91,6 @@ it('groups proposals by year, shows vote statuses, and renders the submission fo
     assert.ok(next > previous)
     previous = next
   }
-  if (proposals.length) assert.ok(html.includes('aria-label="Vote counts"'))
-  for (const { status } of proposals) assert.ok(html.includes(`>${status}</span>`))
   const page = renderRoute('/proposals')
   assert.ok(page.includes('action="/api/proposals"'))
   for (const name of ['name', 'title', 'description', 'rationale', 'website']) assert.ok(page.includes(`name="${name}"`))

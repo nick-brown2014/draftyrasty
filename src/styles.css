@@ -108,10 +108,6 @@ thead th { font-size: .75rem; color: var(--muted); }
 .proposal-history section + section { margin-top: 1.65rem; }
 .proposal-card + .proposal-card { margin-top: .7rem; }
 .proposal-card h3 { margin-top: .65rem; }
-.status { display: inline-block; background: #f5e9cf; color: #674812; padding: .14rem .53rem; font-size: .73rem; font-weight: 750; border-radius: 1rem; text-transform: capitalize; }
-.status.passed { background: #e1eddd; color: #315230; }
-.status.failed { background: #f7e4df; color: #852f24; }
-.votes { display: flex; flex-wrap: wrap; gap: .8rem; list-style: none; padding: .55rem 0 0; margin: 0; border-top: 1px solid var(--line); font-size: .81rem; }
 .propose-panel fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
 .propose-panel label { display: grid; gap: .25rem; font-weight: 700; font-size: .88rem; margin-bottom: .75rem; }
 input, textarea, select { color: var(--ink); background: #fffefa; border: 1px solid #b9bbae; border-radius: .35rem; }
@@ -137,7 +133,6 @@ textarea { resize: vertical; }
 .admin-form label { display: grid; gap: .25rem; margin-bottom: .75rem; font-size: .88rem; font-weight: 700; }
 .admin-form textarea { font-family: ui-monospace, monospace; }
 .admin-form select { padding: .48rem; }
-.admin-votes { display: grid; grid-template-columns: minmax(8rem, 1.5fr) repeat(3, minmax(4.2rem, 1fr)); gap: .55rem; max-width: 35rem; }
 .admin-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .proposal-card { overflow-wrap: anywhere; }
 
@@ -157,5 +152,4 @@ textarea { resize: vertical; }
   .hero { grid-template-columns: 1fr; }
   .field { position: absolute; inset: 0 0 0 39%; opacity: .27; }
   .play-diagram { width: 95%; }
-  .admin-votes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -43,7 +43,7 @@ export default api(async (request, response) => {
   const now = new Date()
   const proposal: StoredProposal = {
     id: randomUUID(), season: now.getUTCFullYear(), title, description, rationale,
-    submitter: name, createdAt: now.toISOString(), status: 'submitted', votes: { yes: 0, no: 0, abstain: 0 },
+    submitter: name, createdAt: now.toISOString(),
   }
   await createProposal(proposal)
   await notify(proposal)

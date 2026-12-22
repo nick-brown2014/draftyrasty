@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import type { Handler } from './server/http.js'
 
-const endpoints = new Set(['/api/admin', '/api/archive', '/api/proposals'])
+const endpoints = new Set(['/api/admin', '/api/archive', '/api/posts', '/api/proposals'])
 
 export default defineConfig({
   plugins: [{

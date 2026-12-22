@@ -2,9 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { LoadState } from './archive'
 import { formatDate } from './content'
 import {
-  proposalStatuses, type ArchiveKind, type ArchiveResponse, type ProposalStatus, type StoredProposal, type VersionMetadata, type Votes,
+  type ArchiveKind, type ArchiveResponse, type Post, type StoredProposal, type VersionMetadata,
 } from './league-data'
 import { LeagueMarkdown } from './Markdown'
+import { slugify, validatePost } from './post-fields'
 import { archiveUrl, jsonRequest, useRemote } from './remote'
 
 function adminRequest<T>(password: string, body: object) {
@@ -16,8 +17,8 @@ function adminRequest<T>(password: string, body: object) {
 }
 
 type Feedback = { error?: boolean; text: string }
-type Section = ArchiveKind | 'proposals'
-const sections: Record<Section, string> = { constitution: 'Constitution', standings: 'Standings', proposals: 'Proposals' }
+type Section = ArchiveKind | 'posts' | 'proposals'
+const sections: Record<Section, string> = { posts: 'Blog posts', constitution: 'Constitution', standings: 'Standings', proposals: 'Proposals' }
 
 function FeedbackMessage({ feedback }: { feedback?: Feedback }) {
   return feedback ? <p className={feedback.error ? 'feedback error' : 'feedback'} role={feedback.error ? 'alert' : 'status'}>{feedback.text}</p> : null
@@ -30,7 +31,7 @@ function failure(error: unknown): Feedback {
 export function Admin() {
   const [password, setPassword] = useState('')
   const [proposals, setProposals] = useState<StoredProposal[]>([])
-  const [section, setSection] = useState<Section>('constitution')
+  const [section, setSection] = useState<Section>('posts')
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>()
 
@@ -56,14 +57,14 @@ export function Admin() {
   function signOut() {
     setPassword('')
     setProposals([])
-    setSection('constitution')
+    setSection('posts')
   }
 
   return <>
     <header className="page-heading">
       <p className="eyebrow">League business</p>
       <h1>Commissioner admin</h1>
-      <p>Publish versions of the league records and review submitted proposals.</p>
+      <p>Publish league records, manage blog posts, and review submitted proposals.</p>
     </header>
     {!password ? <section className="panel reading-width" aria-labelledby="admin-sign-in">
       <h2 id="admin-sign-in">Sign in</h2>
@@ -81,9 +82,10 @@ export function Admin() {
         )}
         <button className="action-button secondary" type="button" onClick={signOut}>Sign out</button>
       </div>
-      {section === 'proposals'
-        ? <ProposalManager password={password} proposals={proposals} onChange={setProposals} />
-        : <ArchiveEditor key={section} kind={section} password={password} />}
+      {section === 'posts' ? <PostManager password={password} />
+        : section === 'proposals'
+          ? <ProposalManager password={password} proposals={proposals} onChange={setProposals} />
+          : <ArchiveEditor key={section} kind={section} password={password} />}
     </>}
   </>
 }
@@ -183,17 +185,13 @@ function ProposalManager({ password, proposals, onChange }: {
       <h2 id="manage-proposals">Manage proposals</h2>
       <button className="action-button secondary" type="button" disabled={refreshing} onClick={refresh}>{refreshing ? 'Refreshing…' : 'Refresh proposals'}</button>
     </div>
-    <p className="muted">Submitted proposals are private. To publish one on the proposals page, change its status to pending vote, passed, or failed.</p>
+    <p className="muted">Proposals are public as soon as they're submitted. Delete any that shouldn't be listed.</p>
     <FeedbackMessage feedback={feedback} />
     {proposals.length === 0 && <p className="panel">No proposals received.</p>}
     {proposals.map((proposal) => <ProposalEditor
-      key={`${proposal.id}:${proposal.status}:${Object.values(proposal.votes).join(',')}`}
+      key={proposal.id}
       password={password}
       proposal={proposal}
-      onSave={(update) => {
-        onChange(proposals.map((entry) => entry.id === proposal.id ? { ...entry, ...update } : entry))
-        setFeedback({ text: 'Proposal updated.' })
-      }}
       onDelete={() => {
         onChange(proposals.filter(({ id }) => id !== proposal.id))
         setFeedback({ text: 'Proposal deleted.' })
@@ -202,35 +200,14 @@ function ProposalManager({ password, proposals, onChange }: {
   </section>
 }
 
-const voteFields = ['yes', 'no', 'abstain'] as const
-
-function ProposalEditor({ password, proposal, onSave, onDelete }: {
+function ProposalEditor({ password, proposal, onDelete }: {
   password: string
   proposal: StoredProposal
-  onSave: (update: { status: ProposalStatus; votes: Votes }) => void
   onDelete: () => void
 }) {
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>()
   const { id } = proposal
-
-  async function save(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (sending) return
-    const data = new FormData(event.currentTarget)
-    const status = data.get('status') as ProposalStatus
-    const votes = { yes: Number(data.get('yes')), no: Number(data.get('no')), abstain: Number(data.get('abstain')) }
-    setSending(true)
-    setFeedback(undefined)
-    try {
-      await adminRequest(password, { action: 'update-proposal', id, status, votes })
-      onSave({ status, votes })
-    } catch (error) {
-      setFeedback(failure(error))
-    } finally {
-      setSending(false)
-    }
-  }
 
   async function remove() {
     if (sending || !window.confirm(`Delete “${proposal.title}”? This cannot be undone.`)) return
@@ -251,22 +228,124 @@ function ProposalEditor({ password, proposal, onSave, onDelete }: {
     <p className="muted">{proposal.season} · {proposal.submitter ?? 'Imported proposal'}{proposal.createdAt ? ` · ${formatDate(proposal.createdAt)}` : ''}</p>
     <p>{proposal.description}</p>
     <p><strong>Rationale:</strong> {proposal.rationale}</p>
+    <div className="admin-actions">
+      <button className="action-button secondary" type="button" disabled={sending} onClick={remove}>Delete proposal</button>
+    </div>
+    <FeedbackMessage feedback={feedback} />
+  </article>
+}
+
+function todayLocalDate() {
+  const now = new Date()
+  const pad = (value: number) => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+function PostManager({ password }: { password: string }) {
+  const { data, error, retry } = useRemote<{ posts: Post[] }>('/api/posts')
+  const [draft, setDraft] = useState<Post | 'new' | null>(null)
+  const [feedback, setFeedback] = useState<Feedback>()
+
+  async function remove(post: Post) {
+    if (!window.confirm(`Delete “${post.title}”? This cannot be undone.`)) return
+    try {
+      await adminRequest(password, { action: 'delete-post', slug: post.slug })
+      retry()
+      setFeedback({ text: 'Post deleted.' })
+    } catch (error) {
+      setFeedback(failure(error))
+    }
+  }
+
+  if (draft) return <PostEditor
+    password={password}
+    post={draft === 'new' ? undefined : draft}
+    onCancel={() => setDraft(null)}
+    onSaved={() => {
+      setDraft(null)
+      retry()
+      setFeedback({ text: 'Post saved.' })
+    }}
+  />
+
+  return <section aria-labelledby="manage-posts">
+    <div className="section-line">
+      <h2 id="manage-posts">Blog posts</h2>
+      <button className="action-button" type="button" onClick={() => setDraft('new')}>New post</button>
+    </div>
+    <FeedbackMessage feedback={feedback} />
+    {!data ? <LoadState error={error} retry={retry} />
+      : data.posts.length === 0 ? <p className="panel">No posts yet.</p>
+        : data.posts.map((post) => <article className="panel proposal-card" key={post.slug}>
+          <h3>{post.title}</h3>
+          <p className="muted">{formatDate(post.date)} · {post.author}</p>
+          <div className="admin-actions">
+            <button className="action-button secondary" type="button" onClick={() => setDraft(post)}>Edit</button>
+            <button className="action-button secondary" type="button" onClick={() => remove(post)}>Delete</button>
+          </div>
+        </article>)}
+  </section>
+}
+
+function PostEditor({ password, post, onSaved, onCancel }: {
+  password: string
+  post?: Post
+  onSaved: () => void
+  onCancel: () => void
+}) {
+  const [title, setTitle] = useState(post?.title ?? '')
+  const [slug, setSlug] = useState(post?.slug ?? '')
+  const [slugEdited, setSlugEdited] = useState(Boolean(post))
+  const [date, setDate] = useState(post?.date ?? todayLocalDate())
+  const [author, setAuthor] = useState(post?.author ?? '')
+  const [body, setBody] = useState(post?.body ?? '')
+  const [preview, setPreview] = useState(false)
+  const [sending, setSending] = useState(false)
+  const [feedback, setFeedback] = useState<Feedback>()
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (sending) return
+    const result = validatePost({ slug, title, date, author, body })
+    if (!result.post) {
+      setFeedback({ error: true, text: result.error })
+      return
+    }
+    setSending(true)
+    setFeedback(undefined)
+    try {
+      await adminRequest(password, { action: post ? 'update-post' : 'create-post', post: result.post })
+      onSaved()
+    } catch (error) {
+      setFeedback(failure(error))
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return <section className="panel reading-width" aria-labelledby="edit-post">
+    <h2 id="edit-post">{post ? `Edit “${post.title}”` : 'New post'}</h2>
     <form className="admin-form" onSubmit={save}>
       <fieldset disabled={sending}>
-        <div className="admin-votes">
-          <label>Status<select name="status" defaultValue={proposal.status}>
-            {proposalStatuses.map((status) => <option key={status}>{status}</option>)}
-          </select></label>
-          {voteFields.map((vote) => <label key={vote}>{vote === 'abstain' ? 'Abstain' : vote === 'yes' ? 'Yes' : 'No'} votes
-            <input type="number" name={vote} min={0} max={1000} step={1} defaultValue={proposal.votes[vote]} required />
-          </label>)}
-        </div>
+        <label>Title<input value={title} maxLength={200} required
+          onChange={(event) => {
+            setTitle(event.target.value)
+            if (!slugEdited) setSlug(slugify(event.target.value))
+          }} /></label>
+        <label>URL slug<input value={slug} maxLength={80} required disabled={Boolean(post)}
+          onChange={(event) => { setSlug(event.target.value); setSlugEdited(true) }} /></label>
+        {slug && <p className="muted">/blog/{slug}</p>}
+        <label>Date<input type="date" value={date} required onChange={(event) => setDate(event.target.value)} /></label>
+        <label>Author<input value={author} maxLength={100} required onChange={(event) => setAuthor(event.target.value)} /></label>
+        <label>Body<textarea rows={14} spellCheck={false} value={body} maxLength={100_000} required onChange={(event) => setBody(event.target.value)} /></label>
         <div className="admin-actions">
-          <button className="action-button" type="submit">Save proposal</button>
-          <button className="action-button secondary" type="button" onClick={remove}>Delete proposal</button>
+          <button className="action-button secondary" type="button" aria-expanded={preview} onClick={() => setPreview(!preview)}>{preview ? 'Hide preview' : 'Preview Markdown'}</button>
+          <button className="action-button" type="submit">{sending ? 'Saving…' : 'Save post'}</button>
+          <button className="action-button secondary" type="button" onClick={onCancel}>Cancel</button>
         </div>
       </fieldset>
     </form>
     <FeedbackMessage feedback={feedback} />
-  </article>
+    {preview && <div className="admin-preview"><h3>Preview</h3><LeagueMarkdown>{body}</LeagueMarkdown></div>}
+  </section>
 }

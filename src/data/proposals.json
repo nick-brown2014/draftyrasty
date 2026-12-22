@@ -1,5 +1,5 @@
 [
-  { "id": "2026-ir", "season": 2026, "title": "Add a second injured-reserve slot", "description": "Increase the number of IR slots from one to two.", "rationale": "Managers could hold injured players without giving up a healthy bench spot.", "status": "pending vote", "votes": { "yes": 0, "no": 0, "abstain": 0 } },
-  { "id": "2025-fab", "season": 2025, "title": "Move to FAAB waivers", "description": "Give each manager a 100-point budget for blind bidding.", "rationale": "Everyone should have a chance to claim a breakout player.", "status": "passed", "votes": { "yes": 6, "no": 2, "abstain": 0 } },
-  { "id": "2025-superflex", "season": 2025, "title": "Switch the FLEX to superflex", "description": "Allow quarterbacks in the existing FLEX slot.", "rationale": "Make quarterback depth and trades more important.", "status": "failed", "votes": { "yes": 3, "no": 4, "abstain": 1 } }
+  { "id": "2026-ir", "season": 2026, "title": "Add a second injured-reserve slot", "description": "Increase the number of IR slots from one to two.", "rationale": "Managers could hold injured players without giving up a healthy bench spot." },
+  { "id": "2025-fab", "season": 2025, "title": "Move to FAAB waivers", "description": "Give each manager a 100-point budget for blind bidding.", "rationale": "Everyone should have a chance to claim a breakout player." },
+  { "id": "2025-superflex", "season": 2025, "title": "Switch the FLEX to superflex", "description": "Allow quarterbacks in the existing FLEX slot.", "rationale": "Make quarterback depth and trades more important." }
 ]

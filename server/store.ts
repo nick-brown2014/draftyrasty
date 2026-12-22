@@ -1,11 +1,13 @@
 import { Redis } from '@upstash/redis'
-import type { ArchiveContent, ArchiveKind, ArchiveResponse, PublicProposal, StoredProposal, VersionMetadata } from '../src/league-data.js'
+import type { ArchiveContent, ArchiveKind, ArchiveResponse, Post, PublicProposal, StoredProposal, VersionMetadata } from '../src/league-data.js'
 import { HttpError } from './http.js'
 
 let redis: Redis | undefined
 const prefix = '{draftyrasty:v1}'
 const proposalsKey = `${prefix}:proposals`
 const seedKey = `${prefix}:proposals-seeded`
+const postsKey = `${prefix}:posts`
+const postsSeedKey = `${prefix}:posts-seeded`
 
 export function connection() {
   if (!redis) {
@@ -89,28 +91,46 @@ export async function listProposals() {
 }
 
 export function publicProposals(proposals: StoredProposal[]): PublicProposal[] {
-  return proposals.flatMap(({ id, season, title, description, rationale, status, votes }) =>
-    status === 'submitted' ? [] : [{ id, season, title, description, rationale, status, votes }],
-  )
+  return proposals.map(({ id, season, title, description, rationale }) => ({ id, season, title, description, rationale }))
 }
 
 export async function createProposal(proposal: StoredProposal) {
   if (!await connection().hsetnx(proposalsKey, proposal.id, proposal)) throw new Error('Duplicate proposal ID')
 }
 
-export async function updateProposal(update: Pick<StoredProposal, 'id' | 'status' | 'votes'>) {
-  const updated = await connection().eval<unknown[], number>(`
-    local raw = redis.call('HGET', KEYS[1], ARGV[1])
-    if not raw then return 0 end
-    local proposal = cjson.decode(raw)
-    proposal.status = ARGV[2]
-    proposal.votes = cjson.decode(ARGV[3])
-    redis.call('HSET', KEYS[1], ARGV[1], cjson.encode(proposal))
-    return 1
-  `, [proposalsKey], [update.id, update.status, JSON.stringify(update.votes)])
-  if (!updated) throw new HttpError(404, 'That proposal does not exist.')
-}
-
 export async function deleteProposal(id: string) {
   if (!await connection().hdel(proposalsKey, id)) throw new HttpError(404, 'That proposal does not exist.')
+}
+
+export async function listPosts() {
+  const posts: Post[] = await connection().hvals(postsKey)
+  return posts.sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug))
+}
+
+export async function createPost(post: Post) {
+  if (!await connection().hsetnx(postsKey, post.slug, post)) {
+    throw new HttpError(409, 'A post with that URL slug already exists.')
+  }
+}
+
+export async function updatePost(post: Post) {
+  const updated = await connection().eval<unknown[], number>(`
+    if redis.call('HEXISTS', KEYS[1], ARGV[1]) == 0 then return 0 end
+    redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+    return 1
+  `, [postsKey], [post.slug, JSON.stringify(post)])
+  if (!updated) throw new HttpError(404, 'That post does not exist.')
+}
+
+export async function deletePost(slug: string) {
+  if (!await connection().hdel(postsKey, slug)) throw new HttpError(404, 'That post does not exist.')
+}
+
+export async function seedPosts(posts: Post[]) {
+  return connection().eval<unknown[], number>(`
+    if redis.call('EXISTS', KEYS[2]) == 1 then return 0 end
+    for i = 1, #ARGV, 2 do redis.call('HSETNX', KEYS[1], ARGV[i], ARGV[i + 1]) end
+    redis.call('SET', KEYS[2], '1')
+    return 1
+  `, [postsKey, postsSeedKey], posts.flatMap((post) => [post.slug, JSON.stringify(post)]))
 }

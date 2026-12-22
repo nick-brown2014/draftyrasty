@@ -1,6 +1,6 @@
 import {
-  archiveKinds, proposalStatuses,
-  type ArchiveKind, type SeasonStandings, type TeamStanding, type Votes, type ProposalStatus,
+  archiveKinds,
+  type ArchiveKind, type SeasonStandings, type TeamStanding,
 } from '../src/league-data.js'
 import { HttpError } from './http.js'
 
@@ -91,17 +91,7 @@ export function proposalId(value: unknown) {
   throw new HttpError(400, 'Invalid proposal ID.')
 }
 
-export function proposalUpdate(value: unknown): { id: string; status: ProposalStatus; votes: Votes } {
-  const input = object(value, ['action', 'id', 'status', 'votes'])
-  const status = proposalStatuses.find((candidate) => candidate === input.status)
-  if (!status) throw new HttpError(400, 'Choose a valid proposal status.')
-  const votes = object(input.votes, ['yes', 'no', 'abstain'])
-  return {
-    id: proposalId(input.id), status,
-    votes: {
-      yes: number(votes.yes, 'Yes votes', 1000),
-      no: number(votes.no, 'No votes', 1000),
-      abstain: number(votes.abstain, 'Abstentions', 1000),
-    },
-  }
+export function postSlug(value: unknown) {
+  if (typeof value === 'string' && value.length <= 80 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value)) return value
+  throw new HttpError(400, 'Invalid post slug.')
 }

@@ -76,11 +76,9 @@ it('persists a private proposal before notifying the commissioner', async (conte
   assert.equal(save.mock.callCount(), 1)
   const [, id, stored] = save.mock.calls[0].arguments
   assert.equal(stored.id, id)
-  assert.equal(stored.status, 'submitted')
   assert.equal(stored.season, new Date().getUTCFullYear())
   assert.equal(stored.submitter, 'Sam')
   assert.ok(Number.isFinite(Date.parse(stored.createdAt)))
-  assert.deepEqual(stored.votes, { yes: 0, no: 0, abstain: 0 })
   assert.equal(send.mock.callCount(), 1)
   const [url, options] = send.mock.calls[0].arguments
   assert.equal(url, 'https://api.resend.com/emails')
@@ -127,15 +125,20 @@ it('never saves spam trap or rate-limited submissions', async (context) => {
   assert.equal(save.mock.callCount(), 0)
 })
 
-it('exposes only public fields and approved proposals', async (context) => {
-  const accepted = {
-    id: 'approved', season: 2026, title: fields.title, description: fields.description, rationale: fields.rationale,
-    submitter: 'Private', createdAt: '2026-01-02T00:00:00Z', status: 'pending vote', votes: { yes: 1, no: 0, abstain: 0 },
+it('returns every stored proposal with only the public fields', async (context) => {
+  const legacy = {
+    id: 'legacy', season: 2026, title: fields.title, description: fields.description, rationale: fields.rationale,
+    submitter: 'Private', createdAt: '2026-01-02T00:00:00Z', status: 'submitted', votes: { yes: 1, no: 0, abstain: 0 },
   }
-  context.mock.method(redis, 'hvals', async () => [accepted, { ...accepted, id: 'private', status: 'submitted' }])
+  const imported = {
+    id: 'imported', season: 2025, title: 'Imported change', description: 'An older proposal.', rationale: 'Kept for history.',
+    submitter: null, createdAt: null,
+  }
+  context.mock.method(redis, 'hvals', async () => [legacy, imported])
   const result = await request(undefined, 'GET')
   assert.equal(result.status, 200)
-  const { submitter, createdAt, ...expected } = accepted
-  assert.ok(submitter && createdAt)
-  assert.deepEqual(result.body, { proposals: [expected] })
+  assert.deepEqual(result.body, { proposals: [
+    { id: 'legacy', season: 2026, title: fields.title, description: fields.description, rationale: fields.rationale },
+    { id: 'imported', season: 2025, title: 'Imported change', description: 'An older proposal.', rationale: 'Kept for history.' },
+  ] })
 })

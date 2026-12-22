@@ -4,7 +4,7 @@ import type { PublicProposal } from './league-data'
 import { proposalFields, validateProposal } from './proposal-fields'
 import { useRemote } from './remote'
 
-function ProposalForm() {
+function ProposalForm({ onSubmitted }: { onSubmitted: () => void }) {
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<{ error: boolean; message: string }>()
 
@@ -33,7 +33,8 @@ function ProposalForm() {
         return
       }
       form.reset()
-      setFeedback({ error: false, message: 'Proposal submitted for commissioner review.' })
+      setFeedback({ error: false, message: 'Proposal submitted. It now appears in the list.' })
+      onSubmitted()
     } catch {
       setFeedback({ error: true, message: 'Could not send your proposal. Please try again later.' })
     } finally {
@@ -44,7 +45,7 @@ function ProposalForm() {
   return <section className="panel propose-panel" aria-labelledby="submit-proposal">
     <p className="eyebrow">Have an idea?</p>
     <h2 id="submit-proposal">Submit a proposal</h2>
-    <p className="muted">Your proposal goes to the commissioner for review before it appears here.</p>
+    <p className="muted">Submitted proposals appear here right away. Voting takes place offline at the start of each league year.</p>
     <form onSubmit={submit} method="post" action="/api/proposals" aria-busy={sending}>
       <fieldset disabled={sending}>
         <div hidden><label>Leave this field empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
@@ -66,11 +67,11 @@ export function Proposals() {
     <header className="page-heading">
       <p className="eyebrow">League business</p>
       <h1>Proposals</h1>
-      <p>Review the proposed rule changes and see how past votes landed. Voting takes place at the start of each league year.</p>
+      <p>Review the proposed rule changes for the league.</p>
     </header>
     <div className="proposals-grid">
       {data ? <ProposalHistory proposals={data.proposals} /> : <LoadState error={error} retry={retry} />}
-      <ProposalForm />
+      <ProposalForm onSubmitted={retry} />
     </div>
   </>
 }
@@ -79,19 +80,13 @@ export function ProposalHistory({ proposals: proposalData }: { proposals: Public
   const bySeason = [...new Set(proposalData.map(({ season }) => season))].sort((a, b) => b - a)
   return (
       <div className="proposal-history">
-        {bySeason.length === 0 && <p className="panel">No proposals have been published yet.</p>}
+        {bySeason.length === 0 && <p className="panel">No proposals have been submitted yet.</p>}
         {bySeason.map((season) => <section key={season} aria-labelledby={`proposals-${season}`}>
           <h2 className="season-heading" id={`proposals-${season}`}>{season} proposals</h2>
           {proposalData.filter((proposal) => proposal.season === season).map((proposal) => <article className="panel proposal-card" key={proposal.id}>
-            <span className={`status ${proposal.status.replaceAll(' ', '-')}`}>{proposal.status}</span>
             <h3>{proposal.title}</h3>
             <p>{proposal.description}</p>
             <p className="muted"><strong>Rationale:</strong> {proposal.rationale}</p>
-            <ul className="votes" aria-label="Vote counts">
-              <li><strong>{proposal.votes.yes}</strong> Yes</li>
-              <li><strong>{proposal.votes.no}</strong> No</li>
-              <li><strong>{proposal.votes.abstain}</strong> Abstain</li>
-            </ul>
           </article>)}
         </section>)}
       </div>
