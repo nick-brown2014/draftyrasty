@@ -14,6 +14,8 @@ after(() => vite.close())
 const { App } = await vite.ssrLoadModule('/src/App.tsx')
 const { parsePost, posts } = await vite.ssrLoadModule('/src/content.ts')
 const { LeagueMarkdown } = await vite.ssrLoadModule('/src/Markdown.tsx')
+const { StandingsTable } = await vite.ssrLoadModule('/src/standings.tsx')
+const { ProposalHistory } = await vite.ssrLoadModule('/src/proposals.tsx')
 const { default: standings } = await vite.ssrLoadModule('/src/data/standings.json')
 const { default: proposals } = await vite.ssrLoadModule('/src/data/proposals.json')
 
@@ -58,7 +60,8 @@ it('builds navigable constitution contents with distinct IDs', () => {
 })
 
 it('defaults standings to the latest season and shows every recorded champion', () => {
-  const html = renderRoute('/standings')
+  assert.ok(renderRoute('/standings').includes('Loading league data'))
+  const html = renderToStaticMarkup(el(StandingsTable, { standings }))
   assert.ok(html.includes('All-time champions'))
   if (standings.length) {
     const latest = Math.max(...standings.map(({ season }) => season))
@@ -73,7 +76,7 @@ it('defaults standings to the latest season and shows every recorded champion', 
 })
 
 it('groups proposals by year, shows vote statuses, and renders the submission form', () => {
-  const html = renderRoute('/proposals')
+  const html = renderToStaticMarkup(el(ProposalHistory, { proposals }))
   const seasons = [...new Set(proposals.map(({ season }) => season))].sort((a, b) => b - a)
   let previous = -1
   for (const season of seasons) {
@@ -83,6 +86,14 @@ it('groups proposals by year, shows vote statuses, and renders the submission fo
   }
   if (proposals.length) assert.ok(html.includes('aria-label="Vote counts"'))
   for (const { status } of proposals) assert.ok(html.includes(`>${status}</span>`))
-  assert.ok(html.includes('action="/api/proposals"'))
-  for (const name of ['name', 'title', 'description', 'rationale']) assert.ok(html.includes(`name="${name}"`))
+  const page = renderRoute('/proposals')
+  assert.ok(page.includes('action="/api/proposals"'))
+  for (const name of ['name', 'title', 'description', 'rationale', 'website']) assert.ok(page.includes(`name="${name}"`))
+})
+
+it('shows the admin sign-in without editors or proposals', () => {
+  const html = renderRoute('/admin')
+  assert.ok(html.includes('Admin password'))
+  assert.ok(!html.includes('>Publish version</button>'))
+  assert.ok(!html.includes('Manage proposals'))
 })

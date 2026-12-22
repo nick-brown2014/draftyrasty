@@ -122,6 +122,24 @@ textarea { resize: vertical; }
 .propose-panel button:disabled { opacity: .65; cursor: wait; }
 .feedback { margin: .75rem 0 0; color: #315230; font-weight: 700; }
 .feedback.error { color: #852f24; }
+.action-button { background: var(--green); color: white; border: 1px solid var(--green); border-radius: .4rem; padding: .48rem .82rem; font-weight: 750; }
+.action-button:hover { background: #162f25; }
+.action-button:disabled { opacity: .65; cursor: wait; }
+.action-button.secondary { background: var(--paper); color: var(--green); }
+.action-button.secondary:hover, .action-button[aria-pressed=true] { background: #e9eee1; }
+.version-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-bottom: 1rem; }
+.version-bar p { margin: 0; }
+.archive-reset { margin-top: .8rem; }
+.admin-toolbar, .admin-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
+.admin-toolbar { margin-bottom: 1rem; }
+.admin-toolbar > :last-child { margin-left: auto; }
+.admin-form fieldset { padding: 0; margin: 0; border: 0; min-inline-size: 0; }
+.admin-form label { display: grid; gap: .25rem; margin-bottom: .75rem; font-size: .88rem; font-weight: 700; }
+.admin-form textarea { font-family: ui-monospace, monospace; }
+.admin-form select { padding: .48rem; }
+.admin-votes { display: grid; grid-template-columns: minmax(8rem, 1.5fr) repeat(3, minmax(4.2rem, 1fr)); gap: .55rem; max-width: 35rem; }
+.admin-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.proposal-card { overflow-wrap: anywhere; }
 
 @media (max-width: 760px) {
   .frame { width: calc(100% - 2rem); }
@@ -139,4 +157,5 @@ textarea { resize: vertical; }
   .hero { grid-template-columns: 1fr; }
   .field { position: absolute; inset: 0 0 0 39%; opacity: .27; }
   .play-diagram { width: 95%; }
+  .admin-votes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

@@ -1,37 +1,13 @@
-import type { IncomingMessage, ServerResponse } from 'node:http'
-import { validateProposal } from '../src/proposal-fields.js'
+import { randomUUID } from 'node:crypto'
+import { api, clientIp, HttpError, methodNotAllowed, readJson, reply } from '../server/http.js'
+import { createProposal, limitRequest, listProposals, publicProposals } from '../server/store.js'
+import { object } from '../server/validation.js'
+import type { StoredProposal } from '../src/league-data.js'
+import { proposalFields, validateProposal } from '../src/proposal-fields.js'
 
-type VercelRequest = IncomingMessage & { body?: unknown }
-
-function reply(response: ServerResponse, status: number, body: object) {
-  response.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
-  response.end(JSON.stringify(body))
-}
-
-export default async function handler(request: VercelRequest, response: ServerResponse) {
-  if (request.method !== 'POST') {
-    response.setHeader('Allow', 'POST')
-    return reply(response, 405, { error: 'Use POST to submit a proposal.' })
-  }
-  if (request.headers['content-type']?.split(';')[0].trim().toLowerCase() !== 'application/json') {
-    return reply(response, 415, { error: 'Send the proposal as JSON.' })
-  }
-
-  let input: unknown
-  try {
-    input = request.body
-    if (typeof input === 'string') input = JSON.parse(input)
-  } catch {
-    return reply(response, 400, { error: 'The proposal is not valid JSON.' })
-  }
-  const result = validateProposal(input)
-  if (!result.proposal) return reply(response, 400, { error: result.error })
-
+async function notify({ submitter, title, description, rationale }: StoredProposal) {
   const { RESEND_API_KEY, PROPOSALS_TO_EMAIL, PROPOSALS_FROM_EMAIL } = process.env
-  if (!RESEND_API_KEY || !PROPOSALS_TO_EMAIL || !PROPOSALS_FROM_EMAIL) {
-    return reply(response, 503, { error: 'Proposal submissions are not configured yet. Please contact the commissioner.' })
-  }
-  const { name, title, description, rationale } = result.proposal
+  if (!RESEND_API_KEY || !PROPOSALS_TO_EMAIL || !PROPOSALS_FROM_EMAIL) return
   try {
     const email = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -43,14 +19,33 @@ export default async function handler(request: VercelRequest, response: ServerRe
         from: PROPOSALS_FROM_EMAIL,
         to: [PROPOSALS_TO_EMAIL],
         subject: `Drafty Rasty proposal: ${title}`,
-        text: `Submitted by: ${name}\n\nProposed change:\n${description}\n\nRationale:\n${rationale}`,
+        text: `Submitted by: ${submitter}\n\nProposed change:\n${description}\n\nRationale:\n${rationale}`,
       }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(3000),
     })
-    if (email.ok) return reply(response, 200, { ok: true })
-    console.error('Resend rejected the proposal email:', email.status)
+    if (!email.ok) console.error('Resend rejected the proposal notification:', email.status)
   } catch {
-    console.error('Cannot reach Resend to deliver the proposal email.')
+    console.error('Cannot reach Resend to deliver the proposal notification.')
   }
-  return reply(response, 502, { error: 'Could not send your proposal. Please try again later.' })
 }
+
+export default api(async (request, response) => {
+  if (request.method === 'GET') return reply(response, 200, { proposals: publicProposals(await listProposals()) })
+  if (request.method !== 'POST') return methodNotAllowed(response, 'GET, POST')
+  const body = object(await readJson(request, 32 * 1024), [...proposalFields.map(({ name }) => name), 'website'])
+  await limitRequest('submit', clientIp(request))
+  if (body.website !== undefined && typeof body.website !== 'string') throw new HttpError(400, 'Unexpected request fields.')
+  if (body.website) return reply(response, 201, { ok: true })
+  const result = validateProposal(body)
+  if (!result.proposal) throw new HttpError(400, result.error)
+
+  const { name, title, description, rationale } = result.proposal
+  const now = new Date()
+  const proposal: StoredProposal = {
+    id: randomUUID(), season: now.getUTCFullYear(), title, description, rationale,
+    submitter: name, createdAt: now.toISOString(), status: 'submitted', votes: { yes: 0, no: 0, abstain: 0 },
+  }
+  await createProposal(proposal)
+  await notify(proposal)
+  reply(response, 201, { ok: true })
+})

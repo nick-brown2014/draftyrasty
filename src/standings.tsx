@@ -1,20 +1,32 @@
 import { useState } from 'react'
-import standings from './data/standings.json'
+import { LoadState, useArchive, VersionPicker } from './archive'
+import type { SeasonStandings } from './league-data'
 
-const seasons = [...standings].sort((a, b) => b.season - a.season)
 const points = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 
 export function Standings() {
-  const [year, setYear] = useState(seasons[0]?.season)
-  const season = seasons.find(({ season }) => season === year)
-
+  const { data, error, retry, chooseVersion, selectValue } = useArchive('standings')
   return <>
     <header className="page-heading">
       <p className="eyebrow">The record book</p>
       <h1>Historical standings</h1>
       <p>Final finishes, regular-season records, and every league champion.</p>
     </header>
-    <div className="standings-grid">
+    {!data ? <>
+      <LoadState error={error} retry={retry} />
+      {error && selectValue !== 'latest' && <button className="action-button archive-reset" onClick={() => chooseVersion('latest')}>Show latest version</button>}
+    </> : data.current ? <>
+      <VersionPicker versions={data.versions} current={data.current} value={selectValue} onChange={chooseVersion} />
+      <StandingsTable key={data.current.version} standings={data.current.content} />
+    </> : <p className="panel">No standings have been published yet.</p>}
+  </>
+}
+
+export function StandingsTable({ standings }: { standings: SeasonStandings[] }) {
+  const seasons = [...standings].sort((a, b) => b.season - a.season)
+  const [year, setYear] = useState(seasons[0]?.season)
+  const season = seasons.find(({ season }) => season === year)
+  return <div className="standings-grid">
       <section className="panel" aria-labelledby="final-standings">
         <div className="section-line">
           <h2 id="final-standings">Final standings</h2>
@@ -50,6 +62,5 @@ export function Standings() {
           </li>),
         )}</ul> : <p>No champions recorded yet.</p>}
       </aside>
-    </div>
-  </>
+  </div>
 }
