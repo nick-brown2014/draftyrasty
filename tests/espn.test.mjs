@@ -36,8 +36,8 @@ it('imports 2018+ and pre-2018 leagueHistory seasons, skips unfinalized seasons,
         id: 955881,
         seasonId: 2025,
         members: [
-          { id: '{A}', firstName: 'Nick', lastName: 'Brown' },
-          { id: '{B}', displayName: 'FallbackOwner' },
+          { id: '{A}', firstName: 'michael', lastName: 'mayer' },
+          { id: '{B}', displayName: 'fallback owner' },
         ],
         teams: [
           { id: 2, name: '  Runner Up  ', primaryOwner: '{B}', rankCalculatedFinal: 2, record: { overall: { wins: 7, losses: 6, ties: 1, pointsFor: 1450.256, pointsAgainst: 1400.111 } } },
@@ -73,8 +73,8 @@ it('imports 2018+ and pre-2018 leagueHistory seasons, skips unfinalized seasons,
     {
       season: 2025,
       teams: [
-        { team: 'The Champ', owner: 'Nick Brown', wins: 10, losses: 4, ties: 0, pf: 1612.76, pa: 1518.24, finish: 1 },
-        { team: 'Runner Up', owner: 'FallbackOwner', wins: 7, losses: 6, ties: 1, pf: 1450.26, pa: 1400.11, finish: 2 },
+        { team: 'The Champ', owner: 'Mike Mayer', wins: 10, losses: 4, ties: 0, pf: 1612.76, pa: 1518.24, finish: 1 },
+        { team: 'Runner Up', owner: 'Fallback Owner', wins: 7, losses: 6, ties: 1, pf: 1450.26, pa: 1400.11, finish: 2 },
       ],
     },
     {

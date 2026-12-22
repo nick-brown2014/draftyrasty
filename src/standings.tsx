@@ -1,10 +1,15 @@
 import { useState } from 'react'
 import { LoadState, useArchive, VersionPicker } from './archive'
-import type { SeasonStandings } from './league-data'
+import { normalizeOwnerName, type SeasonStandings, type TeamStanding } from './league-data'
 
 const points = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 
+export type SortDirection = 'asc' | 'desc'
+export type AllTimeSortColumn = 'rank' | 'owner' | 'seasons' | 'record' | 'pf' | 'pa'
+export type SeasonSortColumn = 'finish' | 'team' | 'owner' | 'record' | 'pf' | 'pa'
+
 export interface OwnerAggregate {
+  rank: number
   owner: string
   seasons: number
   wins: number
@@ -18,16 +23,35 @@ export interface OwnerAggregate {
   last: number[]
 }
 
+function winPct(wins: number, losses: number, ties: number) {
+  const games = wins + losses + ties
+  return games > 0 ? (wins + ties * 0.5) / games : 0
+}
+
+function compareBestFinishes(a: Omit<OwnerAggregate, 'rank'>, b: Omit<OwnerAggregate, 'rank'>) {
+  return (
+    b.first.length - a.first.length ||
+    b.second.length - a.second.length ||
+    b.third.length - a.third.length ||
+    a.last.length - b.last.length ||
+    winPct(b.wins, b.losses, b.ties) - winPct(a.wins, a.losses, a.ties) ||
+    b.wins - a.wins ||
+    b.pf - a.pf ||
+    a.owner.localeCompare(b.owner)
+  )
+}
+
 export function aggregateStandings(standings: SeasonStandings[]): OwnerAggregate[] {
-  const byOwner = new Map<string, OwnerAggregate>()
+  const byOwner = new Map<string, Omit<OwnerAggregate, 'rank'>>()
   const chronological = [...standings].sort((a, b) => a.season - b.season)
 
   for (const { season, teams } of chronological) {
     const lastFinish = teams.length > 1 ? Math.max(...teams.map((team) => team.finish)) : -1
     for (const team of teams) {
-      const key = team.owner.trim().toLowerCase()
+      const owner = normalizeOwnerName(team.owner)
+      const key = owner.toLowerCase()
       const current = byOwner.get(key) ?? {
-        owner: team.owner.trim(),
+        owner,
         seasons: 0,
         wins: 0,
         losses: 0,
@@ -53,21 +77,64 @@ export function aggregateStandings(standings: SeasonStandings[]): OwnerAggregate
     }
   }
 
-  return [...byOwner.values()].sort((a, b) => {
-    const winPct = (row: OwnerAggregate) => {
-      const games = row.wins + row.losses + row.ties
-      return games > 0 ? (row.wins + row.ties * 0.5) / games : 0
+  return [...byOwner.values()]
+    .sort((a, b) => b.seasons - a.seasons || compareBestFinishes(a, b))
+    .map((row, index) => ({ ...row, rank: index + 1 }))
+}
+
+export function sortAllTimeRows(rows: OwnerAggregate[], column: AllTimeSortColumn, direction: SortDirection): OwnerAggregate[] {
+  const factor = direction === 'asc' ? 1 : -1
+  return [...rows].sort((a, b) => {
+    let cmp = 0
+    switch (column) {
+      case 'rank':
+        cmp = a.rank - b.rank
+        break
+      case 'owner':
+        cmp = a.owner.localeCompare(b.owner)
+        break
+      case 'seasons':
+        cmp = a.seasons - b.seasons || (direction === 'desc' ? -compareBestFinishes(a, b) : compareBestFinishes(a, b))
+        break
+      case 'record':
+        cmp = winPct(a.wins, a.losses, a.ties) - winPct(b.wins, b.losses, b.ties) || a.wins - b.wins || b.losses - a.losses
+        break
+      case 'pf':
+        cmp = a.pf - b.pf
+        break
+      case 'pa':
+        cmp = a.pa - b.pa
+        break
     }
-    return (
-      b.first.length - a.first.length ||
-      b.second.length - a.second.length ||
-      b.third.length - a.third.length ||
-      a.last.length - b.last.length ||
-      winPct(b) - winPct(a) ||
-      b.wins - a.wins ||
-      b.pf - a.pf ||
-      a.owner.localeCompare(b.owner)
-    )
+    return cmp * factor || a.rank - b.rank
+  })
+}
+
+export function sortSeasonTeams(teams: TeamStanding[], column: SeasonSortColumn, direction: SortDirection): TeamStanding[] {
+  const factor = direction === 'asc' ? 1 : -1
+  return [...teams].sort((a, b) => {
+    let cmp = 0
+    switch (column) {
+      case 'finish':
+        cmp = a.finish - b.finish
+        break
+      case 'team':
+        cmp = a.team.localeCompare(b.team)
+        break
+      case 'owner':
+        cmp = normalizeOwnerName(a.owner).localeCompare(normalizeOwnerName(b.owner))
+        break
+      case 'record':
+        cmp = winPct(a.wins, a.losses, a.ties) - winPct(b.wins, b.losses, b.ties) || a.wins - b.wins || b.losses - a.losses
+        break
+      case 'pf':
+        cmp = a.pf - b.pf
+        break
+      case 'pa':
+        cmp = a.pa - b.pa
+        break
+    }
+    return cmp * factor || a.finish - b.finish
   })
 }
 
@@ -122,6 +189,43 @@ function OwnerAwards({ first, second, third, last }: Pick<OwnerAggregate, 'first
   )
 }
 
+function SortHeader<C extends string>({ label, column, activeColumn, direction, onSort }: {
+  label: string
+  column: C
+  activeColumn: C
+  direction: SortDirection
+  onSort: (column: C) => void
+}) {
+  const active = activeColumn === column
+  const ariaSort = active ? (direction === 'asc' ? 'ascending' : 'descending') : 'none'
+  return (
+    <th scope="col" aria-sort={ariaSort}>
+      <button type="button" className={active ? 'sort-button active' : 'sort-button'} onClick={() => onSort(column)}>
+        <span>{label}</span>
+        <span className="sort-indicator" aria-hidden="true">{active ? (direction === 'asc' ? '▲' : '▼') : '⇅'}</span>
+      </button>
+    </th>
+  )
+}
+
+const allTimeColumns: { key: AllTimeSortColumn; label: string; initialDirection: SortDirection }[] = [
+  { key: 'rank', label: 'Rank', initialDirection: 'asc' },
+  { key: 'owner', label: 'Owner', initialDirection: 'asc' },
+  { key: 'seasons', label: 'Seasons', initialDirection: 'desc' },
+  { key: 'record', label: 'W-L-T', initialDirection: 'desc' },
+  { key: 'pf', label: 'PF', initialDirection: 'desc' },
+  { key: 'pa', label: 'PA', initialDirection: 'desc' },
+]
+
+const seasonColumns: { key: SeasonSortColumn; label: string; initialDirection: SortDirection }[] = [
+  { key: 'finish', label: 'Finish', initialDirection: 'asc' },
+  { key: 'team', label: 'Team', initialDirection: 'asc' },
+  { key: 'owner', label: 'Owner', initialDirection: 'asc' },
+  { key: 'record', label: 'W-L-T', initialDirection: 'desc' },
+  { key: 'pf', label: 'PF', initialDirection: 'desc' },
+  { key: 'pa', label: 'PA', initialDirection: 'desc' },
+]
+
 export function Standings() {
   const { data, error, retry, chooseVersion, selectValue } = useArchive('standings')
   return <>
@@ -143,21 +247,40 @@ export function Standings() {
 export function StandingsTable({ standings }: { standings: SeasonStandings[] }) {
   const seasons = [...standings].sort((a, b) => b.season - a.season)
   const [selected, setSelected] = useState<'all-time' | number>('all-time')
+  const [allTimeSort, setAllTimeSort] = useState<{ column: AllTimeSortColumn; direction: SortDirection }>({ column: 'seasons', direction: 'desc' })
+  const [seasonSort, setSeasonSort] = useState<{ column: SeasonSortColumn; direction: SortDirection }>({ column: 'finish', direction: 'asc' })
+
   const season = selected === 'all-time' ? undefined : seasons.find(({ season }) => season === selected)
-  const allTime = aggregateStandings(standings)
+  const allTime = sortAllTimeRows(aggregateStandings(standings), allTimeSort.column, allTimeSort.direction)
   const seasonLastFinish = season && season.teams.length > 1
     ? Math.max(...season.teams.map((team) => team.finish))
     : -1
+  const seasonRows = season ? sortSeasonTeams(season.teams, seasonSort.column, seasonSort.direction) : []
+
+  function toggleAllTimeSort(column: AllTimeSortColumn) {
+    setAllTimeSort((current) => current.column === column
+      ? { column, direction: current.direction === 'desc' ? 'asc' : 'desc' }
+      : { column, direction: allTimeColumns.find((entry) => entry.key === column)?.initialDirection ?? 'desc' })
+  }
+
+  function toggleSeasonSort(column: SeasonSortColumn) {
+    setSeasonSort((current) => current.column === column
+      ? { column, direction: current.direction === 'desc' ? 'asc' : 'desc' }
+      : { column, direction: seasonColumns.find((entry) => entry.key === column)?.initialDirection ?? 'desc' })
+  }
+
+  function handleSelectView(value: string) {
+    setSelected(value === 'all-time' ? 'all-time' : Number(value))
+    setAllTimeSort({ column: 'seasons', direction: 'desc' })
+    setSeasonSort({ column: 'finish', direction: 'asc' })
+  }
 
   return <div className="standings-grid">
     <section className="panel" aria-labelledby="final-standings">
       <div className="section-line">
         <h2 id="final-standings">{selected === 'all-time' ? 'All-time standings' : `${selected} standings`}</h2>
         {seasons.length > 0 && <label className="season-picker">View
-          <select
-            value={String(selected)}
-            onChange={(event) => setSelected(event.target.value === 'all-time' ? 'all-time' : Number(event.target.value))}
-          >
+          <select value={String(selected)} onChange={(event) => handleSelectView(event.target.value)}>
             <option value="all-time">All-time</option>
             {seasons.map(({ season }) => <option key={season} value={String(season)}>{season}</option>)}
           </select>
@@ -172,10 +295,12 @@ export function StandingsTable({ standings }: { standings: SeasonStandings[] }) 
         </p>
         <div className="table-scroll" tabIndex={0} role="region" aria-label="All-time standings table">
           <table>
-            <thead><tr>{['Rank', 'Owner', 'Seasons', 'W-L-T', 'PF', 'PA'].map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
-            <tbody>{allTime.map((row, index) =>
+            <thead><tr>{allTimeColumns.map(({ key, label }) =>
+              <SortHeader key={key} label={label} column={key} activeColumn={allTimeSort.column} direction={allTimeSort.direction} onSort={toggleAllTimeSort} />,
+            )}</tr></thead>
+            <tbody>{allTime.map((row) =>
               <tr key={row.owner}>
-                <td>{index + 1}</td>
+                <td>{row.rank}</td>
                 <th scope="row">
                   <span className="owner-cell">
                     <span className="owner-name">{row.owner}</span>
@@ -192,14 +317,17 @@ export function StandingsTable({ standings }: { standings: SeasonStandings[] }) 
         </div>
       </> : season ? <div className="table-scroll" tabIndex={0} role="region" aria-label={`${season.season} standings table`}>
         <table>
-          <thead><tr>{['Finish', 'Team', 'Owner', 'W-L-T', 'PF', 'PA'].map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
-          <tbody>{[...season.teams].sort((a, b) => a.finish - b.finish).map((team) =>
-            <tr key={team.team} className={team.finish === 1 ? 'champion' : undefined}>
+          <thead><tr>{seasonColumns.map(({ key, label }) =>
+            <SortHeader key={key} label={label} column={key} activeColumn={seasonSort.column} direction={seasonSort.direction} onSort={toggleSeasonSort} />,
+          )}</tr></thead>
+          <tbody>{seasonRows.map((team) => {
+            const owner = normalizeOwnerName(team.owner)
+            return <tr key={team.team} className={team.finish === 1 ? 'champion' : undefined}>
               <td>{team.finish}</td>
               <th scope="row">{team.team}{team.finish === 1 && <span className="champion-label">Champion</span>}</th>
               <td>
                 <span className="owner-cell">
-                  <span className="owner-name">{team.owner}</span>
+                  <span className="owner-name">{owner}</span>
                   {team.finish === 1 && <MedalIcon place={1} season={season.season} />}
                   {team.finish === 2 && <MedalIcon place={2} season={season.season} />}
                   {team.finish === 3 && <MedalIcon place={3} season={season.season} />}
@@ -209,8 +337,8 @@ export function StandingsTable({ standings }: { standings: SeasonStandings[] }) 
               <td>{team.wins}-{team.losses}-{team.ties}</td>
               <td>{points.format(team.pf)}</td>
               <td>{points.format(team.pa)}</td>
-            </tr>,
-          )}</tbody>
+            </tr>
+          })}</tbody>
         </table>
       </div> : <p>No standings have been published yet.</p>}
     </section>
@@ -220,7 +348,7 @@ export function StandingsTable({ standings }: { standings: SeasonStandings[] }) 
       {seasons.length ? <ul className="champions-list">{seasons.flatMap(({ season, teams }) =>
         teams.filter(({ finish }) => finish === 1).map((team) => <li key={`${season}-${team.team}`}>
           <span className="champion-year">{season}</span>
-          <div><strong>{team.team}</strong><br /><span>{team.owner}</span></div>
+          <div><strong>{team.team}</strong><br /><span>{normalizeOwnerName(team.owner)}</span></div>
         </li>),
       )}</ul> : <p>No champions recorded yet.</p>}
     </aside>

@@ -1,4 +1,4 @@
-import type { SeasonStandings, TeamStanding } from '../src/league-data.js'
+import { normalizeOwnerName, type SeasonStandings, type TeamStanding } from '../src/league-data.js'
 import { HttpError } from './http.js'
 import { standings as validateStandings } from './validation.js'
 
@@ -124,15 +124,10 @@ async function fetchSeason(
   return payload as EspnLeaguePayload
 }
 
-const ownerAliases: Record<string, string> = {
-  'michael mayer': 'Mike Mayer',
-}
-
 function memberName(member: EspnMember | undefined) {
   if (!member) return 'Unknown'
   const full = [cleanText(member.firstName), cleanText(member.lastName)].filter(Boolean).join(' ')
-  const raw = (full || cleanText(member.displayName) || 'Unknown').slice(0, 100)
-  return ownerAliases[raw.toLowerCase()] ?? raw
+  return normalizeOwnerName(full || cleanText(member.displayName) || 'Unknown').slice(0, 100)
 }
 
 export function parseEspnSeason(year: number, payload: EspnLeaguePayload): SeasonStandings | null {

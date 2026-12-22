@@ -1,3 +1,14 @@
+const ownerAliases: Record<string, string> = {
+  'michael mayer': 'Mike Mayer',
+}
+
+export function normalizeOwnerName(value: string): string {
+  const cleaned = value.replace(/\s+/g, ' ').trim()
+  if (!cleaned) return 'Unknown'
+  const aliased = ownerAliases[cleaned.toLowerCase()] ?? cleaned
+  return aliased.replace(/(^|\s)(\S)/g, (_, space: string, char: string) => `${space}${char.toUpperCase()}`)
+}
+
 export const archiveKinds = ['constitution', 'standings'] as const
 export type ArchiveKind = (typeof archiveKinds)[number]
 
