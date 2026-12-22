@@ -86,6 +86,23 @@ export function publication(value: unknown) {
     : { kind, note, content: standings(input.content) }
 }
 
+function optionalText(value: unknown, label: string, max: number) {
+  if (value === undefined || value === null || value === '') return undefined
+  if (typeof value !== 'string' || value.length > max) {
+    throw new HttpError(400, `${label} must be at most ${max} characters.`)
+  }
+  return value.trim() || undefined
+}
+
+export function espnImport(value: unknown): { leagueId?: string; swid?: string; espnS2?: string } {
+  const input = object(value, ['action', 'leagueId', 'swid', 'espnS2'])
+  return {
+    leagueId: optionalText(input.leagueId, 'ESPN League ID', 12),
+    swid: optionalText(input.swid, 'SWID', 256),
+    espnS2: optionalText(input.espnS2, 'espn_s2', 2048),
+  }
+}
+
 export function proposalId(value: unknown) {
   if (typeof value === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value)) return value
   throw new HttpError(400, 'Invalid proposal ID.')

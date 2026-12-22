@@ -138,6 +138,8 @@ textarea { resize: vertical; }
 .admin-form textarea { font-family: ui-monospace, monospace; }
 .admin-form select { padding: .48rem; }
 .admin-votes { display: grid; grid-template-columns: minmax(8rem, 1.5fr) repeat(3, minmax(4.2rem, 1fr)); gap: .55rem; max-width: 35rem; }
+.admin-espn { margin-bottom: 1rem; }
+.admin-espn-cookies { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .6rem; }
 .admin-preview { margin-top: 1rem; padding-top: 1rem; border-top: 1px solid var(--line); }
 .proposal-card { overflow-wrap: anywhere; }
 
@@ -150,7 +152,7 @@ textarea { resize: vertical; }
   .main { padding-top: 1rem; }
   .hero { min-height: 19rem; }
   .hero h1 { font-size: clamp(3.7rem, 11vw, 6rem); }
-  .home-grid, .standings-grid, .proposals-grid { grid-template-columns: 1fr; gap: 1rem; }
+  .home-grid, .standings-grid, .proposals-grid, .admin-espn-cookies { grid-template-columns: 1fr; gap: 1rem; }
 }
 
 @media (max-width: 430px) {
