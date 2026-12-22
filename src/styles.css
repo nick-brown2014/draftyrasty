@@ -97,6 +97,11 @@ table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 td, th { padding: .55rem .45rem; text-align: left; border-bottom: 1px solid var(--line); }
 thead th { font-size: .75rem; color: var(--muted); }
 .table-scroll td { white-space: nowrap; }
+.award-legend { display: flex; flex-wrap: wrap; gap: .85rem; align-items: center; font-size: .82rem; margin-bottom: .75rem; }
+.award-legend > span { display: inline-flex; align-items: center; gap: .25rem; }
+.owner-cell { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .35rem; }
+.owner-awards { display: inline-flex; align-items: center; flex-wrap: wrap; gap: .12rem; }
+.award-icon { display: inline-flex; align-items: center; line-height: 1; }
 .champion { background: #e9eee1; }
 .champion-label { display: block; color: #395737; font-size: .63rem; text-transform: uppercase; letter-spacing: .08em; }
 .champions-list { list-style: none; padding: 0; }
