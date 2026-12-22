@@ -1,0 +1,28 @@
+[
+  {
+    "season": 2025,
+    "teams": [
+      { "team": "The Waiver Wire", "owner": "Morgan", "wins": 8, "losses": 6, "ties": 0, "pf": 1638.2, "pa": 1587.5, "finish": 1 },
+      { "team": "Sunday Scaries", "owner": "Charlie", "wins": 10, "losses": 4, "ties": 0, "pf": 1714.8, "pa": 1556.4, "finish": 2 },
+      { "team": "Turf Accountants", "owner": "Riley", "wins": 11, "losses": 3, "ties": 0, "pf": 1768.1, "pa": 1492.7, "finish": 3 },
+      { "team": "Bye Week Bandits", "owner": "Sam", "wins": 8, "losses": 6, "ties": 0, "pf": 1649.2, "pa": 1581.3, "finish": 4 },
+      { "team": "Red Zone Renegades", "owner": "Alex", "wins": 9, "losses": 5, "ties": 0, "pf": 1672.4, "pa": 1605.2, "finish": 5 },
+      { "team": "The Goal Line", "owner": "Jordan", "wins": 5, "losses": 9, "ties": 0, "pf": 1507.2, "pa": 1676.4, "finish": 6 },
+      { "team": "Full Moon Formation", "owner": "Avery", "wins": 3, "losses": 11, "ties": 0, "pf": 1421.7, "pa": 1672.8, "finish": 7 },
+      { "team": "Punt Intended", "owner": "Jamie", "wins": 2, "losses": 12, "ties": 0, "pf": 1374.5, "pa": 1573.8, "finish": 8 }
+    ]
+  },
+  {
+    "season": 2024,
+    "teams": [
+      { "team": "Turf Accountants", "owner": "Riley", "wins": 10, "losses": 4, "ties": 0, "pf": 1682.2, "pa": 1477.1, "finish": 1 },
+      { "team": "Bye Week Bandits", "owner": "Sam", "wins": 9, "losses": 5, "ties": 0, "pf": 1637.1, "pa": 1520.3, "finish": 2 },
+      { "team": "Red Zone Renegades", "owner": "Alex", "wins": 11, "losses": 3, "ties": 0, "pf": 1710.4, "pa": 1449.2, "finish": 3 },
+      { "team": "Full Moon Formation", "owner": "Avery", "wins": 8, "losses": 6, "ties": 0, "pf": 1533.2, "pa": 1572.4, "finish": 4 },
+      { "team": "Sunday Scaries", "owner": "Charlie", "wins": 7, "losses": 7, "ties": 0, "pf": 1568.1, "pa": 1517.7, "finish": 5 },
+      { "team": "Punt Intended", "owner": "Jamie", "wins": 5, "losses": 9, "ties": 0, "pf": 1483.7, "pa": 1633.7, "finish": 6 },
+      { "team": "The Waiver Wire", "owner": "Morgan", "wins": 4, "losses": 10, "ties": 0, "pf": 1467.3, "pa": 1682.9, "finish": 7 },
+      { "team": "The Goal Line", "owner": "Jordan", "wins": 2, "losses": 12, "ties": 0, "pf": 1346.4, "pa": 1575.1, "finish": 8 }
+    ]
+  }
+]
