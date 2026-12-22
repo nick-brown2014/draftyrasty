@@ -1,5 +1,4 @@
 import { Redis } from '@upstash/redis'
-import { Ratelimit } from '@upstash/ratelimit'
 import type { ArchiveContent, ArchiveKind, ArchiveResponse, PublicProposal, StoredProposal, VersionMetadata } from '../src/league-data.js'
 import { HttpError } from './http.js'
 
@@ -10,32 +9,26 @@ const seedKey = `${prefix}:proposals-seeded`
 
 export function connection() {
   if (!redis) {
-    const { KV_REST_API_URL, KV_REST_API_TOKEN, UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN } = process.env
-    const [url, token] = KV_REST_API_URL && KV_REST_API_TOKEN
-      ? [KV_REST_API_URL, KV_REST_API_TOKEN]
-      : [UPSTASH_REDIS_REST_URL, UPSTASH_REDIS_REST_TOKEN]
+    const [url, token] = ['KV_REST_API', 'UPSTASH_REDIS_REST', 'PROD_KV_REST_API']
+      .map((name) => [process.env[`${name}_URL`], process.env[`${name}_TOKEN`]])
+      .find(([url, token]) => url && token) ?? []
     if (!url || !token) throw new HttpError(503, 'League storage is not configured.')
     redis = new Redis({ url, token, enableTelemetry: false, enableAutoPipelining: false })
   }
   return redis
 }
 
-const limiters = new Map<string, Ratelimit>()
+const limits = { submit: [5, 10 * 60_000], admin: [20, 60_000] } as const
 
 export async function limitRequest(scope: 'submit' | 'admin', ip: string) {
-  let limiter = limiters.get(scope)
-  if (!limiter) {
-    limiter = new Ratelimit({
-      redis: connection(),
-      limiter: Ratelimit.fixedWindow(scope === 'submit' ? 5 : 20, scope === 'submit' ? '10 m' : '1 m'),
-      prefix: `${prefix}:limit:${scope}`,
-      ephemeralCache: false,
-      timeout: 0,
-    })
-    limiters.set(scope, limiter)
-  }
-  const result = await limiter.limit(ip)
-  if (!result.success) throw new HttpError(429, 'Too many requests. Please wait and try again.')
+  const [max, windowMs] = limits[scope]
+  const key = `${prefix}:limit:${scope}:${ip}:${Math.floor(Date.now() / windowMs)}`
+  const [count] = await connection().eval<[number], [number, number]>(`
+    local count = redis.call('INCR', KEYS[1])
+    if count == 1 then redis.call('PEXPIRE', KEYS[1], ARGV[1]) end
+    return {count, redis.call('PTTL', KEYS[1])}
+  `, [key], [windowMs])
+  if (count > max) throw new HttpError(429, 'Too many requests. Please wait and try again.')
 }
 
 function archiveKeys(kind: ArchiveKind): [string, string] {

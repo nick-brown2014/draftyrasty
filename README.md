@@ -53,7 +53,7 @@ Connect an Upstash Redis database and configure these server-side environment va
 
 | Variable | Purpose |
 | --- | --- |
-| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | Upstash REST endpoint and read/write token. The app also accepts `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as fallbacks. |
+| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | Upstash REST endpoint and read/write token. The app also accepts `UPSTASH_REDIS_REST_URL`/`UPSTASH_REDIS_REST_TOKEN` or `PROD_KV_REST_API_URL`/`PROD_KV_REST_API_TOKEN` (the Vercel Upstash integration with a `PROD` prefix) as fallbacks. |
 | `ADMIN_PASSWORD` | Strong, unique commissioner password (use ASCII characters). The browser keeps it in memory for the current admin visit and sends it in the Authorization header over HTTPS. |
 | `RESEND_API_KEY`, `PROPOSALS_TO_EMAIL`, and `PROPOSALS_FROM_EMAIL` | Optional. Set all three to email the commissioner after a proposal is saved. The sender must use a domain verified in Resend. |
 
