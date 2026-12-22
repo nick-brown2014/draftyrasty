@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useLocation, useParams } from 'react-router'
-import { constitution, formatDate, posts, type Post } from './content'
+import { Admin } from './admin'
+import { Constitution, scrollToFragment } from './archive'
+import { formatDate, posts, type Post } from './content'
 import { LeagueMarkdown } from './Markdown'
 import { Proposals } from './proposals'
 import { Standings } from './standings'
@@ -115,17 +117,6 @@ function PostPage() {
   </article>
 }
 
-function Constitution() {
-  return <article className="reading-width">
-    <header className="page-heading">
-      <p className="eyebrow">The rulebook</p>
-      <h1>Constitution</h1>
-      <p>League rules, from draft day to the championship.</p>
-    </header>
-    <div className="panel rulebook"><LeagueMarkdown contents>{constitution}</LeagueMarkdown></div>
-  </article>
-}
-
 function NotFound() {
   return <section className="page-heading"><p className="eyebrow">404</p><h1>Page not found</h1><Link className="inline-link" to="/">← Back to home</Link></section>
 }
@@ -133,15 +124,8 @@ function NotFound() {
 export function App() {
   const { pathname, hash } = useLocation()
   useEffect(() => {
-    if (hash) {
-      try {
-        document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView()
-      } catch {
-        // A malformed URL fragment has no matching heading.
-      }
-    } else {
-      window.scrollTo(0, 0)
-    }
+    if (hash) scrollToFragment(hash)
+    else window.scrollTo(0, 0)
   }, [pathname, hash])
   return <>
     <a className="skip-link" href="#main-content">Skip to content</a>
@@ -154,9 +138,10 @@ export function App() {
         <Route path="/constitution" element={<Constitution />} />
         <Route path="/standings" element={<Standings />} />
         <Route path="/proposals" element={<Proposals />} />
+        <Route path="/admin" element={<Admin />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </main>
-    <footer className="frame site-footer"><strong>Drafty Rasty</strong><span>Fantasy football league</span></footer>
+    <footer className="frame site-footer"><strong>Drafty Rasty</strong><Link to="/admin">Commissioner admin</Link></footer>
   </>
 }

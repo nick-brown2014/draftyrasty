@@ -7,7 +7,7 @@ export default tseslint.config(
   { ignores: ['dist', '.vercel'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  { files: ['tests/**/*.mjs'], languageOptions: { globals: globals.node } },
+  { files: ['{scripts,tests}/**/*.mjs'], languageOptions: { globals: globals.node } },
   {
     files: ['src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },

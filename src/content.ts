@@ -1,5 +1,4 @@
 import { parse } from 'yaml'
-import rawConstitution from './content/constitution.md?raw'
 
 export interface Post {
   slug: string
@@ -33,8 +32,6 @@ export function parsePost(slug: string, source: string): Post {
 export const posts = Object.entries(files)
   .map(([path, source]) => parsePost(path.split('/').at(-1)!.slice(0, -3), source))
   .sort((a, b) => b.date.localeCompare(a.date) || a.slug.localeCompare(b.slug))
-
-export const constitution = rawConstitution
 
 export function formatDate(date: string) {
   return new Intl.DateTimeFormat('en-US', {

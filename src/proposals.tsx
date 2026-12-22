@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
-import proposalData from './data/proposals.json'
+import { LoadState } from './archive'
+import type { PublicProposal } from './league-data'
 import { proposalFields, validateProposal } from './proposal-fields'
-
-const bySeason = [...new Set(proposalData.map(({ season }) => season))].sort((a, b) => b - a)
+import { useRemote } from './remote'
 
 function ProposalForm() {
   const [sending, setSending] = useState(false)
@@ -12,7 +12,8 @@ function ProposalForm() {
     event.preventDefault()
     if (sending) return
     const form = event.currentTarget
-    const { proposal, error } = validateProposal(Object.fromEntries(new FormData(form)))
+    const fields = Object.fromEntries(new FormData(form))
+    const { proposal, error } = validateProposal(fields)
     if (error) {
       setFeedback({ error: true, message: error })
       return
@@ -23,7 +24,7 @@ function ProposalForm() {
       const response = await fetch('/api/proposals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(proposal),
+        body: JSON.stringify({ ...proposal, website: fields.website }),
       })
       const body = await response.json().catch(() => null)
       if (!response.ok || body?.ok !== true) {
@@ -32,7 +33,7 @@ function ProposalForm() {
         return
       }
       form.reset()
-      setFeedback({ error: false, message: 'Proposal sent to the commissioner.' })
+      setFeedback({ error: false, message: 'Proposal submitted for commissioner review.' })
     } catch {
       setFeedback({ error: true, message: 'Could not send your proposal. Please try again later.' })
     } finally {
@@ -46,6 +47,7 @@ function ProposalForm() {
     <p className="muted">Your proposal goes to the commissioner for review before it appears here.</p>
     <form onSubmit={submit} method="post" action="/api/proposals" aria-busy={sending}>
       <fieldset disabled={sending}>
+        <div hidden><label>Leave this field empty<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
         {proposalFields.map(({ name, label, maxLength, multiline }) => <label key={name}>
           {label}
           {multiline ? <textarea name={name} rows={4} maxLength={maxLength} required />
@@ -59,6 +61,7 @@ function ProposalForm() {
 }
 
 export function Proposals() {
+  const { data, error, retry } = useRemote<{ proposals: PublicProposal[] }>('/api/proposals')
   return <>
     <header className="page-heading">
       <p className="eyebrow">League business</p>
@@ -66,6 +69,15 @@ export function Proposals() {
       <p>Review the proposed rule changes and see how past votes landed. Voting takes place at the start of each league year.</p>
     </header>
     <div className="proposals-grid">
+      {data ? <ProposalHistory proposals={data.proposals} /> : <LoadState error={error} retry={retry} />}
+      <ProposalForm />
+    </div>
+  </>
+}
+
+export function ProposalHistory({ proposals: proposalData }: { proposals: PublicProposal[] }) {
+  const bySeason = [...new Set(proposalData.map(({ season }) => season))].sort((a, b) => b - a)
+  return (
       <div className="proposal-history">
         {bySeason.length === 0 && <p className="panel">No proposals have been published yet.</p>}
         {bySeason.map((season) => <section key={season} aria-labelledby={`proposals-${season}`}>
@@ -83,7 +95,5 @@ export function Proposals() {
           </article>)}
         </section>)}
       </div>
-      <ProposalForm />
-    </div>
-  </>
+  )
 }

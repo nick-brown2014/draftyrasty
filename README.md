@@ -4,18 +4,27 @@ A React site for a fantasy football league. The home page pins the full newest r
 
 ## Run locally
 
-Use Node.js 22 (22.12 or later).
+Use Node.js 22 (22.12 or later). The Vite development server also serves the API functions. To test data changes, use an isolated Redis instance, not the production database. With Docker:
+
+```sh
+docker network create draftyrasty-dev
+docker run -d --name draftyrasty-redis --network draftyrasty-dev redis:7-alpine
+docker run -d --name draftyrasty-redis-http --network draftyrasty-dev \
+  -p 127.0.0.1:8079:80 -e SRH_MODE=env -e SRH_TOKEN=draftyrasty-local-only \
+  -e SRH_CONNECTION_STRING=redis://draftyrasty-redis:6379 hiett/serverless-redis-http:latest
+```
+
+Copy `.env.example` to `.env.local`. For this Docker setup, set `KV_REST_API_URL=http://127.0.0.1:8079`, `KV_REST_API_TOKEN=draftyrasty-local-only`, and a local `ADMIN_PASSWORD`. Leave Resend unset unless you want real email notifications.
 
 ```sh
 npm ci
+npm run seed
 npm run dev
 npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
-
-The Vite dev server serves the website only. To exercise actual form delivery locally, set the variables below and use the Vercel CLI's `vercel dev` instead. Tests stub the email provider and do not send email.
 
 ## Update league content
 
@@ -29,25 +38,27 @@ The Vite dev server serves the website only. To exercise actual form delivery lo
   ---
   ```
 
-  Put the post below the frontmatter. Posts sort by date, newest first.
-- **Constitution:** Edit `src/content/constitution.md`. Start sections with Markdown headings; they populate the table of contents automatically.
-- **Standings:** Add a season to `src/data/standings.json` with each team's owner, regular-season wins, losses, ties, points for (`pf`), points against (`pa`), and final `finish`. A finish of `1` marks the champion.
-- **Proposals:** Review emails, then add approved submissions to `src/data/proposals.json` with a unique ID, season, title, description, rationale, status (`pending vote`, `passed`, or `failed`), and vote counts (`yes`, `no`, and `abstain`). Managers vote outside the site; the commissioner publishes the results by editing this file. Form submissions do not publish or accept votes automatically.
+  Put the post below the frontmatter. Posts sort by date, newest first. Commit and redeploy to publish.
+- **Constitution:** Sign into `/admin`, edit the Markdown, enter a change note, and publish a new version. Use headings for the automatic table of contents.
+- **Standings:** In `/admin`, edit the JSON array of seasons. Each season has a numeric `season` and a `teams` array. Each entry contains `team`, `owner`, `wins`, `losses`, `ties`, `pf` (points for), `pa` (points against), and `finish`. Set the champion's finish to `1`. Enter a change note and publish.
+- **Proposals:** Submissions are stored privately in Redis and appear in `/admin`. Set a proposal to `pending vote`, `passed`, or `failed` to publish it without the submitter's name. Managers vote outside the site; the commissioner records totals in `/admin`.
 
-Commit and redeploy to publish content updates.
+Public Constitution and Standings pages open on the latest version. The Version menu opens older snapshots without changing the current version.
 
 ## Deploy to Vercel
 
-Import the repository as a Vite project and use Node.js 22.x. `vercel.json` sends browser routes to the React app without intercepting `/api/proposals`.
+Import the repository as a Vite project and use Node.js 22.x. `vercel.json` sends browser routes to the React app without intercepting the API functions.
 
-In Vercel's project settings, add the following server-side environment variables for each environment where the form should send real email:
+Connect an Upstash Redis database and configure these server-side environment variables in Vercel:
 
 | Variable | Purpose |
 | --- | --- |
-| `RESEND_API_KEY` | Resend API key with permission to send email. |
-| `PROPOSALS_TO_EMAIL` | Commissioner's address. |
-| `PROPOSALS_FROM_EMAIL` | Sender address on a domain verified in Resend. |
+| `KV_REST_API_URL` and `KV_REST_API_TOKEN` | Upstash REST endpoint and read/write token. The app also accepts `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` as fallbacks. |
+| `ADMIN_PASSWORD` | Strong, unique commissioner password (use ASCII characters). The browser keeps it in memory for the current admin visit and sends it in the Authorization header over HTTPS. |
+| `RESEND_API_KEY`, `PROPOSALS_TO_EMAIL`, and `PROPOSALS_FROM_EMAIL` | Optional. Set all three to email the commissioner after a proposal is saved. The sender must use a domain verified in Resend. |
 
-For local use, copy `.env.example` to `.env.local` and supply your own values. Keep the API key server-side; never prefix it with `VITE_` or commit it.
+Keep production and preview Redis databases separate. Never prefix credentials with `VITE_` or commit them.
 
-The form endpoint is public and accepts submissions without manager sign-in. If this site becomes a target for spam, apply rate limiting to `POST /api/proposals` at the hosting layer.
+To initialize a new Redis database, run `npm run seed` from a trusted shell configured with that database's REST settings. This imports `src/content/constitution.md` and `src/data/standings.json` as version 1 if there are no versions yet, along with the original proposals from `src/data/proposals.json`. The seed command is safe to run again: it does not overwrite versions or restore deleted proposals. These files are seed inputs only; editing them does not update live data.
+
+Submissions are limited to five requests per IP per ten-minute window. Admin API requests are limited to 20 per IP per minute. The browser never receives the Redis token.
