@@ -1,14 +1,15 @@
 import { requireAdmin } from '../server/auth.js'
+import { importEspnStandings } from '../server/espn.js'
 import { api, clientIp, HttpError, methodNotAllowed, readJson, reply } from '../server/http.js'
 import { deleteProposal, limitRequest, listProposals, publishArchive, updateProposal } from '../server/store.js'
-import { object, proposalId, proposalUpdate, publication } from '../server/validation.js'
+import { espnImport, object, proposalId, proposalUpdate, publication } from '../server/validation.js'
 
 export default api(async (request, response) => {
   if (request.method !== 'POST') return methodNotAllowed(response, 'POST')
   await limitRequest('admin', clientIp(request))
   requireAdmin(request.headers.authorization)
   const body = await readJson(request, 512 * 1024)
-  const { action } = object(body, ['action', 'kind', 'note', 'content', 'id', 'status', 'votes'])
+  const { action } = object(body, ['action', 'kind', 'note', 'content', 'id', 'status', 'votes', 'leagueId', 'swid', 'espnS2'])
   switch (action) {
     case 'list-proposals':
       object(body, ['action'])
@@ -16,6 +17,17 @@ export default api(async (request, response) => {
     case 'publish': {
       const { kind, content, note } = publication(body)
       return reply(response, 201, await publishArchive(kind, content, note))
+    }
+    case 'import-espn': {
+      const input = espnImport(body)
+      const leagueId = input.leagueId ?? process.env.ESPN_LEAGUE_ID?.trim()
+      if (!leagueId) throw new HttpError(400, 'Enter an ESPN League ID or configure ESPN_LEAGUE_ID on the server.')
+      const result = await importEspnStandings({
+        leagueId,
+        swid: input.swid ?? process.env.ESPN_SWID,
+        espnS2: input.espnS2 ?? process.env.ESPN_S2,
+      })
+      return reply(response, 200, result)
     }
     case 'update-proposal':
       await updateProposal(proposalUpdate(body))
