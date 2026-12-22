@@ -96,6 +96,10 @@ h3 { font-size: 1.35rem; }
 table { width: 100%; border-collapse: collapse; font-size: .88rem; }
 td, th { padding: .55rem .45rem; text-align: left; border-bottom: 1px solid var(--line); }
 thead th { font-size: .75rem; color: var(--muted); }
+.sort-button { display: inline-flex; align-items: center; gap: .25rem; background: none; border: 0; padding: 0; color: inherit; font: inherit; font-weight: 700; white-space: nowrap; }
+.sort-button:hover, .sort-button.active { color: var(--ink); }
+.sort-indicator { font-size: .68rem; opacity: .5; }
+.sort-button.active .sort-indicator { opacity: 1; color: var(--accent); }
 .table-scroll td { white-space: nowrap; }
 .award-legend { display: flex; flex-wrap: wrap; gap: .85rem; align-items: center; font-size: .82rem; margin-bottom: .75rem; }
 .award-legend > span { display: inline-flex; align-items: center; gap: .25rem; }

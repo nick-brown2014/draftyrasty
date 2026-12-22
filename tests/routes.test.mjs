@@ -14,7 +14,7 @@ after(() => vite.close())
 const { App } = await vite.ssrLoadModule('/src/App.tsx')
 const { parsePost, posts } = await vite.ssrLoadModule('/src/content.ts')
 const { LeagueMarkdown } = await vite.ssrLoadModule('/src/Markdown.tsx')
-const { StandingsTable, aggregateStandings } = await vite.ssrLoadModule('/src/standings.tsx')
+const { StandingsTable, aggregateStandings, sortAllTimeRows, sortSeasonTeams } = await vite.ssrLoadModule('/src/standings.tsx')
 const { ProposalHistory } = await vite.ssrLoadModule('/src/proposals.tsx')
 const { default: standings } = await vite.ssrLoadModule('/src/data/standings.json')
 const { default: proposals } = await vite.ssrLoadModule('/src/data/proposals.json')
@@ -76,27 +76,38 @@ it('defaults standings to all-time aggregation with medals, clogs, and every rec
     {
       season: 2024,
       teams: [
-        { team: 'A', owner: 'Alice', wins: 10, losses: 4, ties: 0, pf: 1500, pa: 1300, finish: 1 },
-        { team: 'B', owner: 'Bob', wins: 8, losses: 6, ties: 0, pf: 1400, pa: 1350, finish: 2 },
-        { team: 'C', owner: 'Cara', wins: 6, losses: 8, ties: 0, pf: 1300, pa: 1400, finish: 3 },
-        { team: 'D', owner: 'Dan', wins: 4, losses: 10, ties: 0, pf: 1200, pa: 1450, finish: 4 },
+        { team: 'A', owner: 'alice smith', wins: 10, losses: 4, ties: 0, pf: 1500, pa: 1300, finish: 1 },
+        { team: 'B', owner: 'Michael Mayer', wins: 8, losses: 6, ties: 0, pf: 1400, pa: 1350, finish: 2 },
+        { team: 'C', owner: 'cara jones', wins: 6, losses: 8, ties: 0, pf: 1300, pa: 1400, finish: 3 },
+        { team: 'D', owner: 'dan lee', wins: 4, losses: 10, ties: 0, pf: 1200, pa: 1450, finish: 4 },
       ],
     },
     {
       season: 2025,
       teams: [
-        { team: 'B2', owner: 'Bob', wins: 11, losses: 3, ties: 0, pf: 1600, pa: 1200, finish: 1 },
-        { team: 'A2', owner: 'Alice', wins: 9, losses: 5, ties: 0, pf: 1550, pa: 1350, finish: 2 },
-        { team: 'D2', owner: 'Dan', wins: 5, losses: 9, ties: 0, pf: 1250, pa: 1500, finish: 3 },
-        { team: 'C2', owner: 'Cara', wins: 3, losses: 11, ties: 0, pf: 1100, pa: 1600, finish: 4 },
+        { team: 'B2', owner: 'Mike Mayer', wins: 11, losses: 3, ties: 0, pf: 1600, pa: 1200, finish: 1 },
+        { team: 'D2', owner: 'dan lee', wins: 5, losses: 9, ties: 0, pf: 1250, pa: 1500, finish: 2 },
+        { team: 'C2', owner: 'cara jones', wins: 3, losses: 11, ties: 0, pf: 1100, pa: 1600, finish: 3 },
       ],
     },
   ])
-  assert.equal(aggregated[0].owner, 'Alice')
-  assert.deepEqual(aggregated[0].first, [2024])
-  assert.deepEqual(aggregated[0].second, [2025])
-  assert.deepEqual(aggregated.find((row) => row.owner === 'Dan').last, [2024])
-  assert.deepEqual(aggregated.find((row) => row.owner === 'Cara').last, [2025])
+  assert.equal(aggregated[0].owner, 'Mike Mayer')
+  assert.equal(aggregated[0].seasons, 2)
+  assert.deepEqual(aggregated[0].first, [2025])
+  assert.deepEqual(aggregated[0].second, [2024])
+  assert.equal(aggregated[aggregated.length - 1].owner, 'Alice Smith')
+  assert.equal(aggregated[aggregated.length - 1].seasons, 1)
+  assert.deepEqual(aggregated.find((row) => row.owner === 'Dan Lee').last, [2024])
+  assert.deepEqual(aggregated.find((row) => row.owner === 'Cara Jones').last, [2025])
+  assert.equal(sortAllTimeRows(aggregated, 'owner', 'asc')[0].owner, 'Alice Smith')
+  assert.equal(sortAllTimeRows(aggregated, 'owner', 'desc')[0].owner, 'Mike Mayer')
+  assert.equal(sortAllTimeRows(aggregated, 'pf', 'desc')[0].owner, 'Mike Mayer')
+  assert.equal(sortAllTimeRows(aggregated, 'pf', 'asc')[0].owner, 'Alice Smith')
+  const seasonSorted = sortSeasonTeams([
+    { team: 'Zeta', owner: 'dan lee', wins: 4, losses: 10, ties: 0, pf: 1200, pa: 1450, finish: 2 },
+    { team: 'Alpha', owner: 'alice smith', wins: 10, losses: 4, ties: 0, pf: 1500, pa: 1300, finish: 1 },
+  ], 'team', 'desc')
+  assert.equal(seasonSorted[0].team, 'Zeta')
 })
 
 it('groups proposals by year, shows vote statuses, and renders the submission form', () => {
