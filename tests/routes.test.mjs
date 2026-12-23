@@ -15,7 +15,7 @@ after(() => vite.close())
 const { App, HomePosts, PostList, PostView } = await vite.ssrLoadModule('/src/App.tsx')
 const { parsePost } = await vite.ssrLoadModule('/src/content.ts')
 const { LeagueMarkdown } = await vite.ssrLoadModule('/src/Markdown.tsx')
-const { StandingsTable, aggregateStandings, sortAllTimeRows, sortSeasonTeams } = await vite.ssrLoadModule('/src/standings.tsx')
+const { StandingsTable, aggregateStandings, seasonClogWinner, sortAllTimeRows, sortSeasonTeams } = await vite.ssrLoadModule('/src/standings.tsx')
 const { ProposalHistory } = await vite.ssrLoadModule('/src/proposals.tsx')
 const { default: standings } = await vite.ssrLoadModule('/src/data/standings.json')
 const { default: proposals } = await vite.ssrLoadModule('/src/data/proposals.json')
@@ -115,6 +115,13 @@ it('defaults standings to all-time aggregation with medals, clogs, and every rec
     { team: 'Alpha', owner: 'alice smith', wins: 10, losses: 4, ties: 0, pf: 1500, pa: 1300, finish: 1 },
   ], 'team', 'desc')
   assert.equal(seasonSorted[0].team, 'Zeta')
+
+  // Verify clog rule switch in 2023: regular-season last place for 2023+, final finish before 2023
+  const clogFor = (year) => seasonClogWinner(standings.find((entry) => entry.season === year))?.owner
+  assert.equal(clogFor(2022), 'Mike Mayer')
+  assert.equal(clogFor(2023), 'Damen Erf')
+  assert.equal(clogFor(2024), 'Mike Mayer')
+  assert.equal(clogFor(2025), 'Isaac Green')
 })
 
 it('groups proposals by year and renders the submission form', () => {
