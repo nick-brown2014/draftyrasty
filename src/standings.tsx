@@ -41,12 +41,28 @@ function compareBestFinishes(a: Omit<OwnerAggregate, 'rank'>, b: Omit<OwnerAggre
   )
 }
 
+const regularSeasonClogStart = 2023
+
+export function seasonClogWinner({ season, teams }: SeasonStandings): TeamStanding | null {
+  if (teams.length <= 1) return null
+  if (season >= regularSeasonClogStart) {
+    return [...teams].sort((a, b) =>
+      winPct(a.wins, a.losses, a.ties) - winPct(b.wins, b.losses, b.ties) ||
+      a.wins - b.wins ||
+      a.pf - b.pf ||
+      b.finish - a.finish,
+    )[0]
+  }
+  return [...teams].sort((a, b) => b.finish - a.finish)[0]
+}
+
 export function aggregateStandings(standings: SeasonStandings[]): OwnerAggregate[] {
   const byOwner = new Map<string, Omit<OwnerAggregate, 'rank'>>()
   const chronological = [...standings].sort((a, b) => a.season - b.season)
 
-  for (const { season, teams } of chronological) {
-    const lastFinish = teams.length > 1 ? Math.max(...teams.map((team) => team.finish)) : -1
+  for (const entry of chronological) {
+    const { season, teams } = entry
+    const clogTeam = seasonClogWinner(entry)
     for (const team of teams) {
       const owner = normalizeOwnerName(team.owner)
       const key = owner.toLowerCase()
@@ -72,7 +88,7 @@ export function aggregateStandings(standings: SeasonStandings[]): OwnerAggregate
       if (team.finish === 1) current.first.push(season)
       else if (team.finish === 2) current.second.push(season)
       else if (team.finish === 3) current.third.push(season)
-      if (team.finish === lastFinish) current.last.push(season)
+      if (team === clogTeam) current.last.push(season)
       byOwner.set(key, current)
     }
   }
@@ -252,9 +268,7 @@ export function StandingsTable({ standings }: { standings: SeasonStandings[] }) 
 
   const season = selected === 'all-time' ? undefined : seasons.find(({ season }) => season === selected)
   const allTime = sortAllTimeRows(aggregateStandings(standings), allTimeSort.column, allTimeSort.direction)
-  const seasonLastFinish = season && season.teams.length > 1
-    ? Math.max(...season.teams.map((team) => team.finish))
-    : -1
+  const seasonClogTeam = season ? seasonClogWinner(season) : null
   const seasonRows = season ? sortSeasonTeams(season.teams, seasonSort.column, seasonSort.direction) : []
 
   function toggleAllTimeSort(column: AllTimeSortColumn) {
@@ -331,7 +345,7 @@ export function StandingsTable({ standings }: { standings: SeasonStandings[] }) 
                   {team.finish === 1 && <MedalIcon place={1} season={season.season} />}
                   {team.finish === 2 && <MedalIcon place={2} season={season.season} />}
                   {team.finish === 3 && <MedalIcon place={3} season={season.season} />}
-                  {team.finish === seasonLastFinish && <WoodenClogIcon season={season.season} />}
+                  {team === seasonClogTeam && <WoodenClogIcon season={season.season} />}
                 </span>
               </td>
               <td>{team.wins}-{team.losses}-{team.ties}</td>
