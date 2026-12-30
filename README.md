@@ -33,7 +33,7 @@ npm run build
 - **Standings:** In `/admin`, use **Import from ESPN** to pull completed seasons from ESPN Fantasy Football (enter a League ID plus `SWID`/`espn_s2` cookies for private leagues, or leave blank to use server env vars), or edit the JSON array directly. Each season has a numeric `season` and a `teams` array (`team`, `owner`, `wins`, `losses`, `ties`, `pf`, `pa`, `finish`). Enter a change note and publish. You can also run `ESPN_LEAGUE_ID=<id> [ESPN_SWID=...] [ESPN_S2=...] npm run import:espn` (add `-- --publish` to also publish directly to Redis).
 - **Proposals:** Submissions are stored in Redis and appear on the proposals page immediately, without the submitter's name. Voting happens offline at the start of each league year. The commissioner can delete proposals from `/admin`.
 
-Public Constitution and Standings pages open on the latest version. The Version menu opens older snapshots without changing the current version.
+Public Constitution and Standings pages always show the latest version. Browse older versions in `/admin` under each section's **Version history**; **Load into editor** copies a version into the editor so you can republish it.
 
 ## Deploy to Vercel
 

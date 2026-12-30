@@ -1,6 +1,7 @@
 import { useState } from 'react'
-import { LoadState, useArchive, VersionPicker } from './archive'
-import { normalizeOwnerName, type SeasonStandings, type TeamStanding } from './league-data'
+import { LoadState } from './archive'
+import { normalizeOwnerName, type ArchiveResponse, type SeasonStandings, type TeamStanding } from './league-data'
+import { archiveUrl, useRemote } from './remote'
 
 const points = new Intl.NumberFormat('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 2 })
 
@@ -227,20 +228,16 @@ const seasonColumns: { key: SeasonSortColumn; label: string; initialDirection: S
 ]
 
 export function Standings() {
-  const { data, error, retry, chooseVersion, selectValue } = useArchive('standings')
+  const { data, error, retry } = useRemote<ArchiveResponse<'standings'>>(archiveUrl('standings'))
   return <>
     <header className="page-heading">
       <p className="eyebrow">The record book</p>
       <h1>Historical standings</h1>
       <p>All-time finishes, medals, wooden clogs, and season-by-season records.</p>
     </header>
-    {!data ? <>
-      <LoadState error={error} retry={retry} />
-      {error && selectValue !== 'latest' && <button className="action-button archive-reset" onClick={() => chooseVersion('latest')}>Show latest version</button>}
-    </> : data.current ? <>
-      <VersionPicker versions={data.versions} current={data.current} value={selectValue} onChange={chooseVersion} />
-      <StandingsTable key={data.current.version} standings={data.current.content} />
-    </> : <p className="panel">No standings have been published yet.</p>}
+    {!data ? <LoadState error={error} retry={retry} />
+      : data.current ? <StandingsTable key={data.current.version} standings={data.current.content} />
+      : <p className="panel">No standings have been published yet.</p>}
   </>
 }
 

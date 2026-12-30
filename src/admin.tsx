@@ -2,11 +2,12 @@ import { useState, type FormEvent } from 'react'
 import { LoadState } from './archive'
 import { formatDate } from './content'
 import {
-  type ArchiveKind, type ArchiveResponse, type Post, type SeasonStandings, type StoredProposal, type VersionMetadata,
+  type ArchiveContent, type ArchiveKind, type ArchiveResponse, type Post, type SeasonStandings, type StoredProposal, type VersionMetadata,
 } from './league-data'
 import { LeagueMarkdown } from './Markdown'
 import { slugify, validatePost } from './post-fields'
 import { archiveUrl, jsonRequest, useRemote } from './remote'
+import { StandingsTable } from './standings'
 
 function adminRequest<T>(password: string, body: object) {
   return jsonRequest<T>('/api/admin', {
@@ -96,7 +97,7 @@ function ArchiveEditor({ kind, password }: { kind: ArchiveKind; password: string
   const current = data.current
   const initial = current ? typeof current.content === 'string' ? current.content : JSON.stringify(current.content, null, 2)
     : kind === 'standings' ? '[\n  { "season": 2026, "teams": [] }\n]' : ''
-  return <PublicationForm kind={kind} password={password} initial={initial} current={current} />
+  return <PublicationForm kind={kind} password={password} initial={initial} current={current} versions={data.versions} />
 }
 
 type EspnImportResponse = {
@@ -171,15 +172,17 @@ function EspnImporter({ password, onImport }: {
   </section>
 }
 
-function PublicationForm({ kind, password, initial, current }: {
+function PublicationForm({ kind, password, initial, current, versions: initialVersions }: {
   kind: ArchiveKind
   password: string
   initial: string
   current: VersionMetadata | null
+  versions: VersionMetadata[]
 }) {
   const [draft, setDraft] = useState(initial)
   const [note, setNote] = useState('')
   const [published, setPublished] = useState(current)
+  const [versions, setVersions] = useState(initialVersions)
   const [preview, setPreview] = useState(false)
   const [sending, setSending] = useState(false)
   const [feedback, setFeedback] = useState<Feedback>()
@@ -190,6 +193,12 @@ function PublicationForm({ kind, password, initial, current }: {
     setDraft(JSON.stringify(result.standings, null, 2))
     setNote(`Imported ${result.standings.length} seasons (${range}) from ESPN league ${result.leagueId}.`)
     setFeedback(undefined)
+  }
+
+  function handleRestore(version: VersionMetadata & { content: ArchiveContent[ArchiveKind] }) {
+    setDraft(typeof version.content === 'string' ? version.content : JSON.stringify(version.content, null, 2))
+    setNote(`Restored ${sections[kind].toLowerCase()} from version ${version.version}.`)
+    setFeedback({ text: `Loaded version ${version.version} into the editor. Review and click Publish version to make it current.` })
   }
 
   async function publish(event: FormEvent<HTMLFormElement>) {
@@ -209,6 +218,7 @@ function PublicationForm({ kind, password, initial, current }: {
     try {
       const version = await adminRequest<VersionMetadata>(password, { action: 'publish', kind, note, content })
       setPublished(version)
+      setVersions((list) => [version, ...list])
       setNote('')
       setFeedback({ text: `Published ${sections[kind].toLowerCase()} version ${version.version}.` })
     } catch (error) {
@@ -220,6 +230,7 @@ function PublicationForm({ kind, password, initial, current }: {
 
   return <>
     {kind === 'standings' && <EspnImporter password={password} onImport={handleEspnImport} />}
+    <ArchiveVersionHistory kind={kind} versions={versions} onRestore={handleRestore} />
     <section className="panel reading-width" aria-labelledby="publish-version">
       <h2 id="publish-version">Publish {sections[kind].toLowerCase()}</h2>
       <p className="muted">{published ? `Current: version ${published.version} · ${formatDate(published.createdAt)} · ${published.note}` : 'No versions published.'} Publishing creates a new version and keeps previous versions available.</p>
@@ -239,6 +250,40 @@ function PublicationForm({ kind, password, initial, current }: {
       {preview && <div className="admin-preview"><h3>Preview</h3><LeagueMarkdown>{draft}</LeagueMarkdown></div>}
     </section>
   </>
+}
+
+export function ArchiveVersionHistory<K extends ArchiveKind>({ kind, versions, onRestore }: {
+  kind: K
+  versions: VersionMetadata[]
+  onRestore: (version: VersionMetadata & { content: ArchiveContent[K] }) => void
+}) {
+  const [selected, setSelected] = useState(versions[0]?.version ?? 0)
+  const { data, error, retry } = useRemote<ArchiveResponse<K>>(archiveUrl(kind, String(selected)))
+  if (versions.length === 0) return null
+  return <section className="admin-history" aria-labelledby={`${kind}-version-history`}>
+    <div className="panel version-bar">
+      <div>
+        <h2 id={`${kind}-version-history`}>Version history</h2>
+        <p className="muted">Browse previously published {sections[kind].toLowerCase()}. Loading a version copies it into the editor below; publish to make it current.</p>
+      </div>
+      <label className="season-picker">Version
+        <select value={String(selected)} onChange={(event) => setSelected(Number(event.target.value))}>
+          {versions.map(({ version, createdAt, note }, index) =>
+            <option key={version} value={version}>v{version} · {formatDate(createdAt)} · {note}{index === 0 ? ' (current)' : ''}</option>,
+          )}
+        </select>
+      </label>
+      <button className="action-button secondary" type="button" disabled={!data?.current}
+        onClick={() => data?.current && onRestore(data.current)}>Load into editor</button>
+    </div>
+    {!data ? <LoadState error={error} retry={retry} />
+      : data.current ? <>
+        <p className="muted">Version {data.current.version} · {formatDate(data.current.createdAt)} · {data.current.note}</p>
+        {kind === 'standings'
+          ? <StandingsTable key={data.current.version} standings={data.current.content as SeasonStandings[]} />
+          : <div className="panel rulebook"><LeagueMarkdown>{data.current.content as string}</LeagueMarkdown></div>}
+      </> : null}
+  </section>
 }
 
 function ProposalManager({ password, proposals, onChange }: {

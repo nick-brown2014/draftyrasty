@@ -133,8 +133,8 @@ textarea { resize: vertical; }
 .action-button.secondary { background: var(--paper); color: var(--green); }
 .action-button.secondary:hover, .action-button[aria-pressed=true] { background: #e9eee1; }
 .version-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; margin-bottom: 1rem; }
-.version-bar p { margin: 0; }
-.archive-reset { margin-top: .8rem; }
+.version-bar p, .version-bar h2 { margin: 0; }
+.admin-history { margin-bottom: 1rem; }
 .admin-toolbar, .admin-actions { display: flex; flex-wrap: wrap; gap: .6rem; }
 .admin-toolbar { margin-bottom: 1rem; }
 .admin-toolbar > :last-child { margin-left: auto; }

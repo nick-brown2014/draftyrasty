@@ -17,6 +17,7 @@ const { parsePost } = await vite.ssrLoadModule('/src/content.ts')
 const { LeagueMarkdown } = await vite.ssrLoadModule('/src/Markdown.tsx')
 const { StandingsTable, aggregateStandings, sortAllTimeRows, sortSeasonTeams } = await vite.ssrLoadModule('/src/standings.tsx')
 const { ProposalHistory } = await vite.ssrLoadModule('/src/proposals.tsx')
+const { ArchiveVersionHistory } = await vite.ssrLoadModule('/src/admin.tsx')
 const { default: standings } = await vite.ssrLoadModule('/src/data/standings.json')
 const { default: proposals } = await vite.ssrLoadModule('/src/data/proposals.json')
 const postDir = new URL('../src/content/posts/', import.meta.url)
@@ -136,4 +137,22 @@ it('shows the admin sign-in without editors or proposals', () => {
   assert.ok(html.includes('Admin password'))
   assert.ok(!html.includes('>Publish version</button>'))
   assert.ok(!html.includes('Manage proposals'))
+})
+
+it('renders archive version history for the admin editor', () => {
+  const versions = [
+    { version: 2, createdAt: '2026-01-02T00:00:00.000Z', note: 'Second' },
+    { version: 1, createdAt: '2026-01-01T00:00:00.000Z', note: 'First' },
+  ]
+  const onRestore = () => {}
+  for (const kind of ['standings', 'constitution']) {
+    const html = renderToStaticMarkup(el(ArchiveVersionHistory, { kind, versions, onRestore }))
+    assert.ok(html.includes('Version history'))
+    assert.ok(html.includes(`previously published ${kind}`))
+    assert.ok(html.includes('>v2 ·'))
+    assert.ok(html.includes('>v1 ·'))
+    assert.ok(html.includes('Load into editor'))
+    assert.ok(html.includes('Loading league data'))
+  }
+  assert.equal(renderToStaticMarkup(el(ArchiveVersionHistory, { kind: 'standings', versions: [], onRestore })), '')
 })
